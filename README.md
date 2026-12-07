@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.1` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.2` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -103,3 +103,9 @@ Every push to `main` without a **new version** builds a **debug test APK**. When
 ## Version 0.2.0 – regular release
 
 Signed APK, SHA256 checksum and substantive bilingual [release notes](docs/releases/v0.2.0.md) are now published for the regular 0.2.0 version. Older alpha versions remain in GitHub as historic test prereleases. A matching signing certificate is required for in-place upgrades; real-device testing is still recommended.
+
+## Appearance in local and server mode (0.2.2)
+
+**More → Appearance → Color scheme** now works in **both local mode and Dashboard server mode**. Choose **System (automatic)**, **Light**, or **Dark**. One existing device-local preference applies to both modes; changing the data source does not reset it and no Dashboard API write is involved.
+
+See the [full bilingual v0.2.2 release notes](docs/releases/v0.2.2.md) for signing, installation and SHA256 details.

@@ -134,5 +134,5 @@ test('project package, version and private-data separation remain unchanged',()=
   assert.match(source('capacitor.config.ts'),/de\.fielanzen\.offline/);
   const main=source('src/main.ts');
   assert.equal((main.match(/exportFinancistoCompatible\(state\)/g)||[]).length,4);
-  assert.match(main,/serverMode\?\(view==='settings'\?serverSettingsHtml\(remote\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
+  assert.match(main,/serverMode\?\(view==='settings'\?serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
 });

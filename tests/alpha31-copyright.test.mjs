@@ -31,7 +31,7 @@ test('copyright is visible in both local and server settings and in license dial
   assert.match(s,/function licenseSettingsHtml\(/);
   assert.match(s,/Copyright © 2026 René Fieler \(RenFie\)/);
   assert.match(s,/class="copyright-notice"/);
-  assert.match(s,/serverSettingsHtml\(remote\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
+  assert.match(s,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
   assert.match(s,/\$\{licenseSettingsHtml\(\)\}/);
   assert.match(read('style.css'),/\.copyright-notice\{/);
   assert.match(read('scripts/configure-android.py'),/MainActivity\.java'\)\.write_text\('''\/\/ SPDX-License-Identifier: GPL-2\.0-only/);

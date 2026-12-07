@@ -5,6 +5,8 @@
 // See LICENSE for the complete license text.
 
 import type {RemoteAccount,RemoteBooking,RemoteCategory,DashboardSession,PendingWrite,RemotePayee} from './dashboard-protocol.js';
+import type {AppTheme} from './types.js';
+import {themeSettingsHtml} from './theme-settings.js';
 import {readBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
 import {bookingCardHtml} from './booking-card-ui.js';
 import {renderHomeComparison,calendarMonth,type HomeComparisonFilter} from './home-comparison.js';
@@ -407,7 +409,7 @@ export function serverPageHtml(data:ServerViewData,screen:'home'|'bookings'|'rec
 function localDefault(server:string):number{
   try{return Number(localStorage.getItem('fielanzen-server-default:'+server)||0);}catch{return 0;}
 }
-export function serverSettingsHtml(data:ServerViewData):string {
+export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
   const defaultOptions=data.accounts.filter(a=>a.active).map(a=>`<option value="${a.id}" ${localDefault(data.server)===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
   const accountRows=data.accounts.map(a=>`<div class="settings-line"><div class="setting-details"><strong>${esc(a.name)}</strong>
     <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span></div>
@@ -430,6 +432,7 @@ export function serverSettingsHtml(data:ServerViewData):string {
       <small>Vom Server gelesen · Nur Anzeige</small></span><span class="disclosure-chevron">⌄</span></summary>
       <div class="disclosure-body">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}</div></details>
     ${bookingListSettingsHtml(readBookingList())}
+    ${themeSettingsHtml(theme)}
     <section class="card"><div class="section-title"><h2>Dashboard-Verbindung</h2>
       <button class="btn secondary" data-action="server-reload">Aktualisieren</button></div>
       <p><strong>Aktiv: Dashboard-Server</strong></p><p class="muted small">${esc(data.server)}</p>

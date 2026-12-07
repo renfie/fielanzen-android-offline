@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.2 (2026-12-07) – Appearance settings in Dashboard server mode
+- Add **More → Appearance → Color scheme** to the Dashboard server settings, offering **System (automatic)**, **Light**, and **Dark**.
+- Both local and server screens share one preference component and the existing device-local `AppSettings.theme` value. Switching data sources preserves the selected theme; there is no Dashboard API write.
+- No changes to finances, existing bookings, balances, recurring rules, historical views, local SQLite data, backups, or pending-write safeguards.
+- Signed standard update **0.2.2**, native `versionCode` **20200** (previously **20100**) with unchanged package/signature. Full bilingual [release notes](docs/releases/v0.2.2.md) and SHA256.
+
 ## 0.2.1 (2026-11-26) – Hotfix: deleting server bookings
 - Booking DELETE requests always send a valid empty JSON object when encrypted legacy pending data was null, matching the Dashboard Flask API. The original UUID, revision, request target and stored pending intent remain unchanged.
 - Deletion of recurring server rules preserves its mandatory `confirm_title` payload.

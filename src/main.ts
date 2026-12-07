@@ -5,6 +5,7 @@
 // See LICENSE for the complete license text.
 
 import {openStorage} from './database.js';
+import {themeSettingsHtml} from './theme-settings.js';
 import {exportUserText,exportUserBytes,runningNatively} from './file-export.js';
 import {exportBackup} from './backup.js';
 import {encodeBase64,parseAutomaticBackup} from './automatic-backup.js';
@@ -44,7 +45,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.1';
+export const APP_VERSION='0.2.2';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -927,12 +928,7 @@ function settingsHtml(): string {
     ${bookingListSettingsHtml(readBookingList())}
     ${appLockSettingsHtml()}
     ${licenseSettingsHtml()}
-    <section class="card"><div class="section-title"><h2>Darstellung</h2></div>
-      <label class="field">Farbschema<select id="preferred-theme">
-        <option value="system" ${state.settings.theme==='system'?'selected':''}>Systemeinstellung (automatisch)</option>
-        <option value="light" ${state.settings.theme==='light'?'selected':''}>Hell</option>
-        <option value="dark" ${state.settings.theme==='dark'?'selected':''}>Dunkel</option>
-      </select></label><p class="muted small">Bei „Systemeinstellung“ folgt FieLanzen dem Android- oder Browser-Farbschema.</p></section>
+    ${themeSettingsHtml(state.settings.theme)}
     <section class="card"><div class="section-title"><h2>Datenquelle</h2></div>
       <p><strong>AKTIVE DATENQUELLE: LOKAL – SQLite auf diesem Gerät.</strong></p>
       <p class="muted small">Neue Buchungen erscheinen nur lokal, bis du ausdrücklich den Servermodus aktivierst.</p>
@@ -1566,7 +1562,7 @@ function render(): void {
       <span><strong>${serverMode?'AKTIV: DASHBOARD-SERVER':'AKTIV: LOKAL'}</strong><small>${serverMode?` · ${esc(remote.server)} · Buchungen nur auf dem Server`:' · Buchungen nur auf diesem Gerät'}</small></span>
       ${serverMode?'<button type="button" class="btn secondary" data-action="server-switch-local">Zu Lokal wechseln</button>':''}
     </div>
-    <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote)+appLockSettingsHtml()+licenseSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
+    <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote,state.settings.theme)+appLockSettingsHtml()+licenseSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
   accounts:state.accounts.map(a=>({id:a.id,name:a.name,currency:'EUR'})),
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>

@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.2 (07.12.2026) – Farbschema auch in den Server-Einstellungen
+- Unter **Mehr → Darstellung → Farbschema** sind jetzt auch im Dashboard-Servermodus **Systemeinstellung (automatisch)**, **Hell** und **Dunkel** auswählbar.
+- Beide Datenquellen verwenden denselben Einstellungsbereich und die bereits vorhandene Geräteeinstellung `AppSettings.theme`. Der Moduswechsel verändert die Auswahl nicht; keine zusätzliche Servereinstellung oder API-Anfrage.
+- Die bisherige Speicherung wird unverändert weiterverwendet. Die Anzeige folgt beim automatischen Modus den Android-/Browser-Einstellungen.
+- Kein Eingriff in Buchungen, Kontostände, Regeln, Historie, lokale SQLite-Daten oder Backupformate. Vorhandene Fehlerkorrekturen für offene Server-Schreibaufträge bleiben erhalten.
+- Regulär signiertes Update auf **0.2.2**, Android-`versionCode` **20200** (zuvor **20100**), gleiche App-ID und Signieridentität. Zweisprachige [Release Notes](docs/releases/v0.2.2.md) und SHA256 im Release.
+
 ## 0.2.1 (26.11.2026) – Fehlerkorrektur: Löschung von Serverbuchungen
 - Android-Fehler behoben: Bei `DELETE /api/mobile/v1/bookings/{id}` wird auch dann ein gültiges leeres JSON-Objekt übertragen, wenn der verschlüsselt gespeicherte Auftrag bisher `data: null` enthält. Der Server erwartet ein JSON-Objekt; UUID, Revision und Ziel bleiben unverändert.
 - Archivieren von Serverregeln sendet weiterhin den notwendigen `confirm_title` und wird durch die Änderung nicht beeinflusst.

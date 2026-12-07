@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.1` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.2` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -90,7 +90,7 @@ Jede Änderung auf `main` **ohne neue Version** erzeugt eine **Debug-Test-APK**.
 
 **Statusleisten-Schutz:** Android verwendet nur noch einen nativen WindowInsets-Mechanismus für Statusleiste, Kameraaussparung, untere Systemnavigation und Tastatur (keine konkurrierenden Capacitor-/CSS-Abstände). In Web/PWA bleibt der CSS-Safe-Area-Fallback. Ein echter Gerätetest steht noch aus.
 
-## Aktueller Funktionsstand: Version 0.2.0
+## Aktueller Funktionsstand: Version 0.2.2
 
 - **Gleiche Android-Oberfläche:** Übersicht und Buchungen sind lokal wie im Servermodus einheitlich gestaltet. Lokale SQLite-Daten und Serverdaten bleiben vollständig getrennt.
 - **Historie:** Monatsvergleich, Filter, SVG-Balken und Kategorien-Kreisdiagramme. Im Servermodus stammen vollständige Monate aus `GET /api/mobile/v1/reports/monthly` bei aktivierter `monthly_reports`-Capability; unvollständige Buchungsseiten gelten nicht als vollständiger Monatsbericht.
@@ -103,3 +103,9 @@ Jede Änderung auf `main` **ohne neue Version** erzeugt eine **Debug-Test-APK**.
 ## Version 0.2.0 – reguläres Release
 
 Die bisherige Alpha-Versionierung wurde durch **0.2.0** ersetzt. Der signierte Release enthält eine APK, SHA256-Prüfsumme und zweisprachige [Änderungsnotizen](docs/releases/v0.2.0.md). Historische Alpha-Releases bleiben als frühere Testversionen erhalten. Die APK benötigt zur Aktualisierung einer bestehenden Installation dasselbe Signaturzertifikat. Ein echter Gerätetest bleibt empfohlen.
+
+## Darstellung in beiden Betriebsarten (0.2.2)
+
+Unter **Mehr → Darstellung → Farbschema** können nun sowohl im **lokalen Modus** als auch im **Dashboard-Servermodus** die Optionen **Systemeinstellung (automatisch)**, **Hell** und **Dunkel** ausgewählt werden. Die Auswahl wird lokal auf dem Gerät gespeichert, gilt in beiden Modi und ist unabhängig vom Server. Das Umschalten zwischen den Datenquellen verändert die Darstellungseinstellung nicht.
+
+Die vollständigen [Release Notes zu v0.2.2](docs/releases/v0.2.2.md) enthalten die Hinweise zum regulär signierten Update, zur unveränderten Datenhaltung und zur SHA256-Prüfsumme.

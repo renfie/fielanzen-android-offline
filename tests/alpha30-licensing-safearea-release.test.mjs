@@ -30,7 +30,7 @@ test('GPL v2 rights and duties are directly visible in both settings views',()=>
  assert.match(s,/Deine Pflichten bei Weitergabe/);
  assert.match(s,/Private Änderungen nur für dich verwenden/);
  assert.match(s,/\$\{esc\(gplText\)\}/);
- assert.match(s,/serverSettingsHtml\(remote\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
+ assert.match(s,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
  assert.match(s,/\$\{licenseSettingsHtml\(\)\}/);
 });
 test('Android alpha 30 keeps the package identity and finance export calls',()=>{

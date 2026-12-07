@@ -14,7 +14,7 @@ test('GPLv2 text and license menu are bundled for offline usage in both data mod
   assert.match(s,/function licenseSettingsHtml\(/);
   assert.match(s,/function showLicenseDialog\(/);
   assert.match(s,/app-license/);
-  assert.match(s,/serverSettingsHtml\(remote\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
+  assert.match(s,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)/);
   assert.match(s,/\$\{licenseSettingsHtml\(\)\}/);
   assert.match(s,/\$\{esc\(gplText\)\}/);
   assert.match(read('LICENSE'),/GNU GENERAL PUBLIC LICENSE/);
