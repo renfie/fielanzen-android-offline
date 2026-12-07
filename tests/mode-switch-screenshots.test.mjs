@@ -29,7 +29,7 @@ test('pending write disables mode switching before confirmation',()=>{
    createdAt:'2026-12-07T12:00:00Z'};
  const html=serverSettingsHtml({...emptyServerData(),pending},'dark');
  assert.match(html,/data-action="server-switch-local" disabled/);
- assert.match(html,/Offenen Server-Schreibauftrag/);
+ assert.match(html,/offenen Server-Schreibauftrag/);
 });
 
 test('both local and server settings show screenshot controls, with real Android native bridge',()=>{
