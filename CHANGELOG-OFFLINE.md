@@ -2,6 +2,14 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.3 (07.12.2026) – Gesicherter Datenquellenwechsel und Screenshot-Einstellung
+- Der Schnellwechsel „Zu Lokal wechseln“ wurde aus der oberen Übersichtsleiste entfernt. Unter **Mehr → Einstellungen → Datenquelle wechseln** bleibt die Funktion verfügbar.
+- Vor dem Wechsel vom Dashboard-Server zum lokalen Modus muss ausdrücklich bestätigt werden, dass getrennte Datenquellen verwendet werden. Bei einem offenen, ungeklärten Server-Schreibauftrag ist der Wechsel gesperrt; Fehler werden angezeigt.
+- Unter **Mehr → Einstellungen → Bildschirmaufnahmen** können Android-Screenshots und Bildschirmaufnahmen geräteweit **blockiert** oder nach Sicherheitsabfrage **zugelassen** werden. Die native Android-`FLAG_SECURE`-Fenstersperre wirkt sofort und wird vor der Anzeige von Finanzdaten wiederhergestellt.
+- Die bisherige App-Sperre bleibt erhalten; bereits installierte Apps behalten bis zu einer ausdrücklichen Änderung ihre alte effektive Screenshot-Regel. Android 13+ unterdrückt zusätzlich die App-Vorschau in „Zuletzt verwendet“.
+- Keine Änderung an lokalen oder Server-Finanzdaten, Backupformaten, Mobile-API und bestehenden Sicherheitsmechanismen.
+- Regulär signiertes Update **0.2.3**, Android-`versionCode` **20300**, mit gleichen Signaturdaten; deutsch-englische [Release Notes](docs/releases/v0.2.3.md) und SHA256-Prüfsumme.
+
 ## 0.2.2 (07.12.2026) – Farbschema auch in den Server-Einstellungen
 - Unter **Mehr → Darstellung → Farbschema** sind jetzt auch im Dashboard-Servermodus **Systemeinstellung (automatisch)**, **Hell** und **Dunkel** auswählbar.
 - Beide Datenquellen verwenden denselben Einstellungsbereich und die bereits vorhandene Geräteeinstellung `AppSettings.theme`. Der Moduswechsel verändert die Auswahl nicht; keine zusätzliche Servereinstellung oder API-Anfrage.

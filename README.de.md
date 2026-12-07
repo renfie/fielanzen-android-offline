@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.2` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.3` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -109,3 +109,11 @@ Die bisherige Alpha-Versionierung wurde durch **0.2.0** ersetzt. Der signierte R
 Unter **Mehr → Darstellung → Farbschema** können nun sowohl im **lokalen Modus** als auch im **Dashboard-Servermodus** die Optionen **Systemeinstellung (automatisch)**, **Hell** und **Dunkel** ausgewählt werden. Die Auswahl wird lokal auf dem Gerät gespeichert, gilt in beiden Modi und ist unabhängig vom Server. Das Umschalten zwischen den Datenquellen verändert die Darstellungseinstellung nicht.
 
 Die vollständigen [Release Notes zu v0.2.2](docs/releases/v0.2.2.md) enthalten die Hinweise zum regulär signierten Update, zur unveränderten Datenhaltung und zur SHA256-Prüfsumme.
+
+## Datenschutz bei Datenquellenwechsel und Bildschirmaufnahmen (0.2.3)
+
+Der Wechsel vom Dashboard-Server zur lokalen Datenbank befindet sich nur noch unter **Mehr → Einstellungen → Datenquelle wechseln**. Der Schnellwechsel aus der Kopfzeile entfällt. Vor jedem Wechsel muss die ausdrückliche Sicherheitsabfrage bestätigt werden; bei ungeklärtem Server-Schreibauftrag bleibt die Funktion gesperrt.
+
+Unter **Mehr → Einstellungen → Bildschirmaufnahmen** können Android-Screenshots und Bildschirmaufnahmen für beide Modi **blockiert** oder ausdrücklich **zugelassen** werden. Die App verwendet dafür die native Android-Fenstersperre, speichert die Auswahl gerätelokal und warnt vor dem Zulassen. Der Schutz der App-Sperre und der Vorschau zuletzt verwendeter Apps bleibt soweit vom Android-System unterstützt erhalten.
+
+Alle Details stehen in den [vollständigen deutsch-englischen Release Notes](docs/releases/v0.2.3.md). Finanzdaten, Sicherungen und Dashboard-API bleiben unverändert.

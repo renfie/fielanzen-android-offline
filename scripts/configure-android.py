@@ -119,10 +119,15 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
-        // Do not show protected finance data in Android task previews.
-        if (getSharedPreferences(FieLanzenAppLockPlugin.PREFS, Context.MODE_PRIVATE)
-            .getBoolean(FieLanzenAppLockPlugin.ENABLED, false)) {
+        // Apply the persisted screenshot policy BEFORE the WebView can display
+        // finance data. Existing app-lock installations retain their old default.
+        if (!FieLanzenAppLockPlugin.screenshotsAllowed(this)) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        // Recents previews remain private even when the unlocked user opts into
+        // screenshots (Android 13+). On older Android, app-lock wins by default.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false);
         }
         registerPlugin(FieLanzenAutoBackupPlugin.class);
         registerPlugin(FieLanzenSecureSessionPlugin.class);

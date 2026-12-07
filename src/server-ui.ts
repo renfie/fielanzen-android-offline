@@ -418,6 +418,10 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
     <span>${c.kind==='income'?'Einnahme':'Ausgabe'}</span></div></div>`).join('');
   const payees=data.payees.map(p=>`<div class="settings-line"><div class="setting-details"><strong>${esc(p.name)}</strong></div></div>`).join('');
   return `<section class="intro"><div><div class="eyebrow">Verwaltung · Dashboard-Server</div><h1>Einstellungen</h1></div></section>
+    <section class="card"><h2>Datenquelle wechseln</h2>
+      <p class="muted small">Aktiv: Dashboard-Server. Der Wechsel zur lokalen Datenbank wird erst nach deiner ausdrücklichen Bestätigung ausgeführt. Lokale und Server-Buchungen bleiben getrennt.</p>
+      <button type="button" class="btn secondary" data-action="server-switch-local" ${data.pending?'disabled':''}>Zum lokalen Modus wechseln</button>
+      ${data.pending?'<p class="warning">Zuerst den offenen Server-Schreibauftrag im Dashboard klären.</p>':''}</section>
     <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Konten (${data.accounts.length})</strong>
       <small>Serverkonten · Nur Anzeige</small></span><span class="disclosure-chevron">⌄</span></summary>
       <div class="disclosure-body">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}</div></details>
@@ -440,7 +444,6 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
       ${data.error?`<div class="error" role="alert">${esc(data.error)}</div>`:''}
       ${data.session?`<p class="muted small">Finanzmodus: ${esc(data.session.financeMode)} · API: ${esc(data.session.access)} · Schreiben: ${data.session.canWrite?'freigegeben':'nicht freigegeben'}</p>`:''}
       ${data.pending?'<p class="warning">Ein unklarer Server-Schreibauftrag ist noch offen. Bitte erst im Dashboard klären.</p>':''}
-      <div class="btn-row"><button class="btn primary" data-action="server-switch-local">Zur lokalen Datenbank wechseln</button></div>
       <details class="audit-list"><summary><strong>Weitere Verbindungsaktionen</strong></summary><div class="btn-row">
         <button class="btn secondary" data-action="server-reload">Verbindung und Rechte prüfen</button>
         <button class="btn danger" data-action="server-forget-token">Geräteschlüssel auf diesem Gerät löschen</button></div></details></section>

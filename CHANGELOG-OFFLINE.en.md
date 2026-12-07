@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.3 (2026-12-07) – Confirm source switching and control screenshots
+- Remove the one-tap server-to-local shortcut from the overview banner; provide the switch under **More → Settings → Change data source** only.
+- Require explicit confirmation before switching. Block switching with unresolved server writes and report native mode-change failures; do not merge finance data.
+- Add native **More → Settings → Screen captures** control with **Block** and **Allow** choices shared across both modes, saved privately on the device. Granting screenshot access requires an explicit security warning confirmation.
+- Use Android `FLAG_SECURE` immediately and on startup. Preserve the existing effective app-lock default for existing installs and disable Android 13+ recent-apps previews.
+- No changes to financial data, backups, Dashboard Mobile API, or existing write protections.
+- Regular signed **0.2.3** release, `versionCode` **20300**, existing package/signature, complete [bilingual notes](docs/releases/v0.2.3.md) and SHA256.
+
 ## 0.2.2 (2026-12-07) – Appearance settings in Dashboard server mode
 - Add **More → Appearance → Color scheme** to the Dashboard server settings, offering **System (automatic)**, **Light**, and **Dark**.
 - Both local and server screens share one preference component and the existing device-local `AppSettings.theme` value. Switching data sources preserves the selected theme; there is no Dashboard API write.

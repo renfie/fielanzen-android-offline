@@ -45,7 +45,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.2';
+export const APP_VERSION='0.2.3';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -1522,12 +1522,26 @@ let appLockEnabled=false;
 let appUnlocked=true;
 let appUnlockInProgress=false;
 let appLockError='';
+let screenshotsAllowed=true;
+let screenshotError='';
+function screenshotSettingsHtml():string{
+  if(!runningNatively())return `<section class="card"><h2>Bildschirmaufnahmen</h2>
+    <p class="muted small">Der Screenshot-Schutz kann nur in der installierten Android-App geändert werden. Browser-Screenshots lassen sich hier nicht verhindern.</p></section>`;
+  return `<section class="card"><h2>Bildschirmaufnahmen</h2>
+    <label class="field" for="screenshots-allowed">Screenshots
+      <select id="screenshots-allowed">
+        <option value="block" ${!screenshotsAllowed?'selected':''}>Blockieren (empfohlen)</option>
+        <option value="allow" ${screenshotsAllowed?'selected':''}>Zulassen</option>
+      </select>
+    </label><p class="muted small">Gilt für den lokalen Modus und den Dashboard-Servermodus auf diesem Gerät. Blockieren verhindert Android-Screenshots und Bildschirmaufnahmen. Bei Zulassen können sensible Finanzdaten in Bildern oder Bildschirmmitschnitten sichtbar werden. Die Vorschau in „Zuletzt verwendet“ bleibt auf Android 13+ geschützt.</p>
+    ${screenshotError?`<p class="error" role="alert">${esc(screenshotError)}</p>`:''}</section>`;
+}
 function appLockSettingsHtml():string{
-  if(!runningNatively())return `<section class="card"><h2>App-Sperre</h2><p class="muted small">Fingerabdruck und Geräte-PIN sind nur in der installierten Android-App verfügbar.</p></section>`;
+  if(!runningNatively())return `<section class="card"><h2>App-Sperre</h2><p class="muted small">Fingerabdruck und Geräte-PIN sind nur in der installierten Android-App verfügbar.</p></section>`+screenshotSettingsHtml();
   return `<section class="card"><h2>App-Sperre</h2><p>${appLockEnabled?'Aktiv: Vor dem Anzeigen deiner Finanzdaten wird die Android-Entsperrung verlangt.':'Derzeit deaktiviert.'}</p>
     <p class="muted small">Fingerabdruck oder die sichere Displaysperre (PIN, Muster/Passwort) deines Galaxy-Geräts. Automatische Sperre beim Verlassen der App; kein neues App-Passwort nötig. Die Funktion verschlüsselt exportierte Backups nicht.</p>
     <button type="button" class="btn ${appLockEnabled?'secondary':'primary'}" data-action="${appLockEnabled?'app-lock-disable':'app-lock-enable'}">${appLockEnabled?'App-Sperre deaktivieren':'App-Sperre aktivieren'}</button>
-    ${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</section>`;
+    ${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</section>${screenshotSettingsHtml()}`;
 }
 function lockScreen():void{
   if(!appLockEnabled||!appUnlocked||appUnlockInProgress)return;
@@ -1547,7 +1561,7 @@ async function toggleAppLock(enabled:boolean):Promise<void>{
   try{
     // Android native prompt must authenticate BEFORE changing the native preference.
     const status=await appLock().setEnabled({enabled});
-    appLockEnabled=status.enabled;appUnlocked=true;appLockError='';render();
+    appLockEnabled=status.enabled;screenshotsAllowed=status.screenshotsAllowed;appUnlocked=true;appLockError='';render();
   }catch(e){appLockError=e instanceof Error?e.message:String(e);render();}
 }
 function renderLocked():void{
@@ -1560,7 +1574,6 @@ function render(): void {
   app.innerHTML = `<header class="top"><span class="logo" aria-hidden="true"><img class="wolf-logo" src="./sea-wolves-logo.webp" alt=""/><span class="logo-fallback">F</span></span><div><div class="brand">FieLanzen <span style="font-weight:500">Offline</span></div><div class="subbrand">Eigenständige Finanzverwaltung</div></div><span class="top-pill">${serverMode?'SERVER':'LOKAL'}</span></header>
     <div class="mode-banner ${serverMode?'mode-server':'mode-local'}" role="status" aria-live="polite">
       <span><strong>${serverMode?'AKTIV: DASHBOARD-SERVER':'AKTIV: LOKAL'}</strong><small>${serverMode?` · ${esc(remote.server)} · Buchungen nur auf dem Server`:' · Buchungen nur auf diesem Gerät'}</small></span>
-      ${serverMode?'<button type="button" class="btn secondary" data-action="server-switch-local">Zu Lokal wechseln</button>':''}
     </div>
     <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote,state.settings.theme)+appLockSettingsHtml()+licenseSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
   accounts:state.accounts.map(a=>({id:a.id,name:a.name,currency:'EUR'})),
@@ -2029,7 +2042,14 @@ async function click(action: string, id?: number): Promise<void> {
         if(!window.confirm('Bitte zuvor im Dashboard prüfen, ob die Buchung bereits ausgeführt wurde. Offenen Schreibauftrag erst danach verwerfen?'))return;
         await secureSession().clearPending();remote.pending=null;remote.error='Offener Auftrag manuell freigegeben. Bitte Serverdaten aktualisieren.';render();return;
       }
-      case 'server-switch-local':await switchToLocal();return;
+      case 'server-switch-local':{
+        if(view!=='settings'){remote.error='Datenquelle wechseln ist nur unter Mehr → Einstellungen verfügbar.';render();return;}
+        if(remote.pending){remote.error='Offenen Server-Schreibauftrag zuerst klären, bevor du den Modus wechselst.';render();return;}
+        if(!window.confirm('Wirklich zum lokalen Modus wechseln?\n\nDie Datenquellen bleiben streng getrennt. Es werden keine Serverbuchungen auf das Gerät übertragen. Der Serverzugang bleibt gespeichert.'))return;
+        try{await switchToLocal();}
+        catch(e){remote.error=e instanceof Error?e.message:String(e);render();}
+        return;
+      }
       case 'server-forget-token':{
         if(remote.pending){remote.error='Bitte zuerst die offene Serveroperation im Dashboard prüfen und klären, bevor du den API-Schlüssel entfernst.';render();return;}
         if(!window.confirm('Geräte-API-Schlüssel entfernen und zurück zum lokalen Modus wechseln? Eine offene Serveroperation bleibt danach nicht mehr wiederholbar.'))return;
@@ -2283,6 +2303,16 @@ document.addEventListener('change',e=>{
     expandedBookingId=null;
     render();return;
   }
+  if(target.id==='screenshots-allowed'){
+    if(!runningNatively()){screenshotError='Screenshot-Schutz erfordert die installierte Android-App.';render();return;}
+    const allowed=target.value==='allow';
+    if(allowed&&!window.confirm('Screenshots wirklich zulassen?\n\nDabei können Finanzdaten als Bild gespeichert, geteilt oder von anderen Apps erfasst werden.')){render();return;}
+    void appLock().setScreenshotsAllowed({allowed}).then(status=>{
+      screenshotsAllowed=status.screenshotsAllowed;
+      screenshotError='';render();
+    }).catch(e=>{screenshotError=e instanceof Error?e.message:String(e);render();});
+    return;
+  }
   if(target.id==='preferred-account'||target.id==='preferred-theme'){
     const next={...state.settings,
       defaultAccountId:target.id==='preferred-account'?(Number(target.value)||null):state.settings.defaultAccountId,
@@ -2413,6 +2443,7 @@ async function initializeAppData():Promise<void>{
     try{
       const status=await appLock().getStatus();
       appLockEnabled=status.enabled;
+      screenshotsAllowed=status.screenshotsAllowed;
       if(appLockEnabled){appUnlocked=false;renderLocked();await unlockApp();return;}
     }catch(e){
       app.innerHTML=`<main class="app-locked"><div class="app-lock-card"><h1>App-Schutz konnte nicht geprüft werden</h1><p>${esc(e instanceof Error?e.message:String(e))}</p><p>Keine Finanzdaten geladen. Bitte Android-Build prüfen.</p></div></main>`;

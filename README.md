@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.2` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.3` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -109,3 +109,11 @@ Signed APK, SHA256 checksum and substantive bilingual [release notes](docs/relea
 **More → Appearance → Color scheme** now works in **both local mode and Dashboard server mode**. Choose **System (automatic)**, **Light**, or **Dark**. One existing device-local preference applies to both modes; changing the data source does not reset it and no Dashboard API write is involved.
 
 See the [full bilingual v0.2.2 release notes](docs/releases/v0.2.2.md) for signing, installation and SHA256 details.
+
+## Data-source switch and screen-capture controls (0.2.3)
+
+The switch from Dashboard server to local finances has moved exclusively to **More → Settings → Change data source**. A confirmation is required and unresolved server writes block switching. The former prominent overview shortcut has been removed.
+
+**More → Settings → Screen captures** offers **Block** or **Allow** on native Android, sharing one private device preference across both modes. Secure-window capture blocking is applied at startup and when the setting changes. Allowing screenshots requires an explicit warning confirmation; recent-apps previews remain protected on supported Android versions.
+
+See the [full bilingual v0.2.3 release notes](docs/releases/v0.2.3.md). Finance records, backups and the server API remain unchanged.

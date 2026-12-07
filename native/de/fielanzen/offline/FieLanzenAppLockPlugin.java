@@ -28,21 +28,54 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class FieLanzenAppLockPlugin extends Plugin {
     public static final String PREFS = "FieLanzenAppLock";
     public static final String ENABLED = "enabled";
+    public static final String SCREENSHOTS_ALLOWED = "screenshots_allowed";
     private boolean promptOpen = false;
 
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
     private boolean enabled() { return prefs().getBoolean(ENABLED, false); }
-    private JSObject status() { JSObject ret = new JSObject(); ret.put("enabled", enabled()); return ret; }
-    private void updatePrivateWindow(boolean isEnabled) {
+    // Preserve the effective 0.2.2 policy for upgraded installs:
+    // app-lock ON -> screenshots blocked; app-lock OFF -> screenshots allowed.
+    // Once explicitly chosen, the preference overrides the app-lock default.
+    public static boolean screenshotsAllowed(Context context) {
+        SharedPreferences current = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return current.getBoolean(SCREENSHOTS_ALLOWED, !current.getBoolean(ENABLED, false));
+    }
+    private JSObject status() {
+        JSObject ret = new JSObject();
+        ret.put("enabled", enabled());
+        ret.put("screenshotsAllowed", screenshotsAllowed(getContext()));
+        return ret;
+    }
+    private void updatePrivateWindow() {
         getActivity().runOnUiThread(() -> {
-            if (isEnabled) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            if (screenshotsAllowed(getContext()))
+                getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            else
+                getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            // Never place readable finance screens in the recent-apps preview
+            // on Android 13+, even if an unlocked user allows screenshots.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                getActivity().setRecentsScreenshotEnabled(false);
         });
     }
     @PluginMethod public void getStatus(PluginCall call) {
-        updatePrivateWindow(enabled()); call.resolve(status());
+        updatePrivateWindow(); call.resolve(status());
+    }
+    @PluginMethod public void setScreenshotsAllowed(PluginCall call) {
+        Boolean allowed = call.getBoolean("allowed");
+        if (allowed == null) {call.reject("Screenshots: Einstellung fehlt.");return;}
+        // Older Android versions cannot protect the recents preview separately.
+        if (allowed && enabled() && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            call.reject("Mit aktiver App-Sperre können Screenshots erst ab Android 13 zugelassen werden.");
+            return;
+        }
+        if (!prefs().edit().putBoolean(SCREENSHOTS_ALLOWED, allowed).commit()) {
+            call.reject("Die Screenshot-Einstellung konnte nicht gespeichert werden.");return;
+        }
+        updatePrivateWindow();
+        call.resolve(status());
     }
     @PluginMethod public void authenticate(PluginCall call) {
         if (!enabled()) { JSObject ret = new JSObject(); ret.put("authenticated", true); call.resolve(ret); return; }
@@ -56,7 +89,7 @@ public class FieLanzenAppLockPlugin extends Plugin {
             if (!prefs().edit().putBoolean(ENABLED, newEnabled).commit()) {
                 call.reject("Die Android-Sperre konnte nicht gespeichert werden."); return;
             }
-            updatePrivateWindow(newEnabled);
+            updatePrivateWindow();
             call.resolve(status());
         });
     }

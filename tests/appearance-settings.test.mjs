@@ -45,13 +45,13 @@ test('a change in either mode saves to the existing settings record, not the Das
   assert.doesNotMatch(source('src/theme-settings.ts'),/localStorage|fetch\(|apiCall\(/);
 });
 
-test('new release has updated native identity and stays compatible with signed 0.2.1 install',()=>{
+test('new release has updated native identity and stays compatible with signed 0.2.2 install',()=>{
   const version=JSON.parse(source('package.json')).version;
-  assert.equal(version,'0.2.2');
-  assert.match(source('src/main.ts'),/APP_VERSION='0\.2\.2'/);
+  assert.equal(version,'0.2.3');
+  assert.match(source('src/main.ts'),/APP_VERSION='0\.2\.3'/);
   assert.match(source('scripts/configure-android.py'),/version_code=major\*1000000\+minor\*10000\+patch\*100/);
-  assert.ok(20200>20100);
+  assert.ok(20300>20200);
   assert.match(source('capacitor.config.ts'),/de\.fielanzen\.offline/);
-  assert.match(source('docs/releases/v0.2.2.md'),/## Änderungen \(Deutsch\)/);
-  assert.match(source('docs/releases/v0.2.2.md'),/## Changes \(English\)/);
+  assert.match(source('docs/releases/v0.2.3.md'),/## Änderungen \(Deutsch\)/);
+  assert.match(source('docs/releases/v0.2.3.md'),/## Changes \(English\)/);
 });
