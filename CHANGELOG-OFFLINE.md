@@ -2,6 +2,14 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.4 (12.12.2026) – Notizen direkt in den Buchungslisten
+- Buchungen mit Notiz zeigen im eingeklappten Zustand jetzt bereits **„Notiz: …“** unter Datum und Kategorie – wie auf der mobilen Webseite des Finanzdashboards.
+- Die Anzeige gilt unter **Übersicht → Buchungen** und im Reiter **Buchungen** gleichermaßen, im **lokalen Modus** und im **Dashboard-Servermodus** über die gemeinsame Buchungskarte.
+- Notizen mit längerem Inhalt werden in der kompakten Karte auf zwei Zeilen begrenzt; über Aufklappen bleibt der vollständige Text sichtbar. Ohne Notiz erscheint keine leere Zeile.
+- Verbesserter Zeilenumbruch und Kontrast für schmale Displays und Dunkelmodus. Die Notiz wird als sicher maskierter Text ausgegeben.
+- Bestehendes API-Feld `note`; keine neuen Serveranfragen, Finanzdatenänderungen, Datenbankschema- oder Backupformat-Änderungen.
+- Regulär signierte Version **0.2.4**, Android-`versionCode` **20400**, unveränderte Paketkennung und Signatur; [Release Notes](docs/releases/v0.2.4.md) auf Deutsch und Englisch und SHA256-Prüfsumme.
+
 ## 0.2.3 (07.12.2026) – Gesicherter Datenquellenwechsel und Screenshot-Einstellung
 - Der Schnellwechsel „Zu Lokal wechseln“ wurde aus der oberen Übersichtsleiste entfernt. Unter **Mehr → Einstellungen → Datenquelle wechseln** bleibt die Funktion verfügbar.
 - Vor dem Wechsel vom Dashboard-Server zum lokalen Modus muss ausdrücklich bestätigt werden, dass getrennte Datenquellen verwendet werden. Bei einem offenen, ungeklärten Server-Schreibauftrag ist der Wechsel gesperrt; Fehler werden angezeigt.

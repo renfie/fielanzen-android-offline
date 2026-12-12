@@ -524,3 +524,24 @@ html[data-theme="dark"] .history-pie-legend-row{border-color:#3e4c54}
  .history-pie-legend-row strong{font-size:.73rem}
  .history-donut{width:min(195px,58vw)}
 }
+
+
+/* v0.2.4: mobile-dashboard parity — show a note below each collapsed booking.
+ * Full note remains accessible in the expanded details; no inline style or script.
+ */
+.booking-note-preview{
+  margin-top:5px;
+  max-width:100%;
+  color:#657078;
+  font-size:.80rem;
+  font-weight:400;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  white-space:pre-line;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.booking-note-prefix{font-weight:600}
+html[data-theme="dark"] .booking-note-preview{color:#b6c1ca}

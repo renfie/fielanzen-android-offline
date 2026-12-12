@@ -124,7 +124,7 @@ export function serverBookingResultsHtml(data:ServerViewData,screen:'home'|'book
     const prefix=b.amountMinor===0?'':b.kind==='income'?'+':b.kind==='expense'?'−':'⇄ ';
     const kindText=kindLabel(b.kind);
     return bookingCardHtml({
-      id:b.id,source:'server',expanded:data.expandedBookingId===b.id,title,dateLabel:bookingDate(b.date),
+      id:b.id,source:'server',expanded:data.expandedBookingId===b.id,title,note:b.note,dateLabel:bookingDate(b.date),
       categoryLabel:b.kind==='transfer'?'Umbuchung':category,kind:b.kind,kindLabel:kindText,
       amountLabel:prefix+formatMinor(b.amountMinor,acc),recurring:b.isRecurring===true,
       ruleMatched:b.isRuleMatched===true,zeroBooking:b.amountMinor===0,

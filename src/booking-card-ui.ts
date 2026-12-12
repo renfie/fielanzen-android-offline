@@ -13,6 +13,8 @@ export interface BookingCardView {
   title:string;
   dateLabel:string;
   categoryLabel:string;
+  /** Optional visible note preview, from local SQLite or authenticated server API. */
+  note?:string;
   kind:'income'|'expense'|'transfer';
   kindLabel:string;
   amountLabel:string;
@@ -33,11 +35,15 @@ export function bookingCardHtml(card:BookingCardView):string {
   const tags=`<span class="booking-type-chip ${card.kind}">${escapeHtml(card.kindLabel)}</span>
     ${card.recurring?'<span class="booking-type-chip recurring">Wiederkehrend</span>':''}
     ${card.ruleMatched&&!card.recurring?'<span class="booking-type-chip rule-match">Regel zugeordnet</span>':''}`;
+  // Same collapsed-card preview as the mobile web dashboard; no separate API call.
+  const note=card.note?.trim()??'';
+  const notePreview=note?`<div class="booking-note-preview"><span class="booking-note-prefix">Notiz:</span> ${escapeHtml(note)}</div>`:'';
   const rows=card.details.map(row=>`<div${row.isNote?' class="booking-detail-note"':''}><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`).join('');
   return `<article class="booking-entry ${card.expanded?'is-expanded':''}">
     <button type="button" class="booking" data-action="${toggleAction}" data-id="${card.id}" aria-expanded="${card.expanded}" aria-controls="${detailId}">
       <div class="info"><div class="booking-title">${escapeHtml(card.title)}</div>
         <div class="booking-meta">${escapeHtml(card.dateLabel)} · ${escapeHtml(card.categoryLabel)}${card.zeroBooking?' · Nullbuchung':''}</div>
+        ${notePreview}
         <div class="booking-tags">${tags}</div></div>
       <div class="booking-side"><div class="booking-amount ${card.kind}">${escapeHtml(card.amountLabel)}</div><span class="booking-chevron" aria-hidden="true">${card.expanded?'⌃':'⌄'}</span></div>
     </button>

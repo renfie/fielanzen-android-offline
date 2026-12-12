@@ -45,7 +45,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.3';
+export const APP_VERSION='0.2.4';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -370,6 +370,7 @@ function bookingListItem(b: Booking): string {
   const prefix = b.amountCents === 0 ? '' : b.type === 'income' ? '+' : b.type === 'expense' ? '−' : '⇄ ';
   return bookingCardHtml({
     id:b.id, source:'local', expanded, title,
+    note:b.note,
     dateLabel:friendlyDate(b.date),
     categoryLabel:b.type === 'transfer' ? 'Umbuchung' : getCategory(b.categoryId),
     kind:b.type, kindLabel:kindName(b.type), amountLabel:prefix+formatEuro(b.amountCents),

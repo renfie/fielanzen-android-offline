@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.3` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.4` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -117,3 +117,9 @@ Der Wechsel vom Dashboard-Server zur lokalen Datenbank befindet sich nur noch un
 Unter **Mehr → Einstellungen → Bildschirmaufnahmen** können Android-Screenshots und Bildschirmaufnahmen für beide Modi **blockiert** oder ausdrücklich **zugelassen** werden. Die App verwendet dafür die native Android-Fenstersperre, speichert die Auswahl gerätelokal und warnt vor dem Zulassen. Der Schutz der App-Sperre und der Vorschau zuletzt verwendeter Apps bleibt soweit vom Android-System unterstützt erhalten.
 
 Alle Details stehen in den [vollständigen deutsch-englischen Release Notes](docs/releases/v0.2.3.md). Finanzdaten, Sicherungen und Dashboard-API bleiben unverändert.
+
+## Buchungsnotizen in der Übersicht (0.2.4)
+
+In der Android-App werden Notizen jetzt **ohne Aufklappen** direkt bei jeder Buchung als **„Notiz: …“** angezeigt – sowohl im Bereich **Übersicht → Buchungen** als auch im Reiter **Buchungen**, im lokalen SQLite-Modus und im Dashboard-Servermodus. Damit entspricht die Darstellung der mobilen Finanzdashboard-Webseite. Nur Buchungen mit einer vorhandenen Notiz erhalten die zusätzliche Zeile. Lange Texte werden in der Vorschau auf zwei Zeilen begrenzt und bleiben in den aufgeklappten Details vollständig erhalten. Die Buchungsfelder werden unverändert aus der lokalen Datenbank bzw. der bereits vorhandenen Mobile-API-Antwort gelesen; keine zusätzliche API oder Datenbankmigration.
+
+Die vollständigen [Release Notes für Version 0.2.4](docs/releases/v0.2.4.md) beschreiben die Änderungen auf Deutsch und Englisch einschließlich Upgrade- und SHA256-Informationen.

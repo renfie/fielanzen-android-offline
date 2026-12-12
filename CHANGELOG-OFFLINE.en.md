@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.4 (2026-12-12) – Show notes directly in transaction lists
+- Show an inline **“Notiz: …”** preview beneath date/category on collapsed booking cards, matching the mobile Finanzdashboard website.
+- Applies to both **Overview → Bookings** and **Bookings**, in both **local SQLite** and **Dashboard server** mode through the shared card renderer.
+- Display up to two preview lines for long notes with the complete value still available in expanded details; do not render empty rows for blank notes.
+- Improve small-screen wrapping and dark-mode contrast; escape note contents to prevent HTML/script injection.
+- Existing Mobile API `note` field; no extra server requests, financial data, schema, backup or API changes.
+- Regular signed **0.2.4**, Android `versionCode` **20400**, unchanged app identity/signature, complete [bilingual notes](docs/releases/v0.2.4.md) and SHA256.
+
 ## 0.2.3 (2026-12-07) – Confirm source switching and control screenshots
 - Remove the one-tap server-to-local shortcut from the overview banner; provide the switch under **More → Settings → Change data source** only.
 - Require explicit confirmation before switching. Block switching with unresolved server writes and report native mode-change failures; do not merge finance data.
