@@ -63,10 +63,8 @@ test('native screenshot policy persists securely and maintains legacy app-lock d
  assert.doesNotMatch(source('src/main.ts'),/localStorage\.setItem\('screenshots/);
 });
 
-test('version 0.2.3 includes substantive reviewed bilingual notes and native identity',()=>{
- const pkg=JSON.parse(source('package.json'));
- assert.equal(pkg.version,'0.2.3');
- assert.match(source('src/main.ts'),/APP_VERSION='0\.2\.3'/);
+test('historical v0.2.3 screenshot release notes and native identity remain available',()=>{
+ // Current release version is validated separately by tests/release-version.test.mjs.
  assert.match(source('capacitor.config.ts'),/de\.fielanzen\.offline/);
  const notes=source('docs/releases/v0.2.3.md');
  assert.match(notes,/Änderungen \(Deutsch\)/);
