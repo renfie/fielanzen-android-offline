@@ -37,6 +37,7 @@ import {createRecurringPendingWrite,validateServerRecurringDraft} from './server
 import type {ServerRecurringRule,ServerRecurringDraft,ServerRecurringMode,ServerRecurringFrequency} from './server-recurring.js';
 import {readBookingList,saveBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
 import {appLock} from './app-lock.js';
+import {LOCK_TIMEOUT_OPTIONS,normalizeLockTimeout,backgroundExpired,type BackgroundStamp} from './app-lock-timeout.js';
 import {bookingCardHtml} from './booking-card-ui.js';
 import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,type MasterDataResource} from './server-master-data.js';
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
@@ -46,7 +47,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.5';
+export const APP_VERSION='0.2.6';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -1632,6 +1633,8 @@ let appLockEnabled=false;
 let appUnlocked=true;
 let appUnlockInProgress=false;
 let appLockError='';
+let appLockTimeoutSeconds=120;
+let backgroundStamp:BackgroundStamp|null=null;
 let screenshotsAllowed=true;
 let screenshotError='';
 function screenshotSettingsHtml():string{
@@ -1649,37 +1652,91 @@ function screenshotSettingsHtml():string{
 function appLockSettingsHtml():string{
   if(!runningNatively())return `<section class="card"><h2>App-Sperre</h2><p class="muted small">Fingerabdruck und Geräte-PIN sind nur in der installierten Android-App verfügbar.</p></section>`+screenshotSettingsHtml();
   return `<section class="card"><h2>App-Sperre</h2><p>${appLockEnabled?'Aktiv: Vor dem Anzeigen deiner Finanzdaten wird die Android-Entsperrung verlangt.':'Derzeit deaktiviert.'}</p>
-    <p class="muted small">Fingerabdruck oder die sichere Displaysperre (PIN, Muster/Passwort) deines Galaxy-Geräts. Automatische Sperre beim Verlassen der App; kein neues App-Passwort nötig. Die Funktion verschlüsselt exportierte Backups nicht.</p>
+    <p class="muted small">Fingerabdruck oder die sichere Displaysperre (PIN, Muster/Passwort) deines Galaxy-Geräts. Automatische Sperre nach der eingestellten Zeit außerhalb der App; kein neues App-Passwort nötig. Die Funktion verschlüsselt exportierte Backups nicht.</p>
     <button type="button" class="btn ${appLockEnabled?'secondary':'primary'}" data-action="${appLockEnabled?'app-lock-disable':'app-lock-enable'}">${appLockEnabled?'App-Sperre deaktivieren':'App-Sperre aktivieren'}</button>
+    <label class="field" for="app-lock-timeout">Automatisch sperren nach
+      <select id="app-lock-timeout" ${appLockEnabled?'':'disabled'}>${LOCK_TIMEOUT_OPTIONS.map(([seconds,label])=>`<option value="${seconds}" ${appLockTimeoutSeconds===seconds?'selected':''}>${label}</option>`).join('')}</select>
+    </label><p class="muted small">Die Zeit beginnt beim Verlassen der App. Bei kurzer Rückkehr bleibt das Formular geöffnet. Auch nach Ablauf bleiben Eingaben im Arbeitsspeicher erhalten. Bei einem vollständigen App-Neustart ist eine Entsperrung erforderlich; ungespeicherte Eingaben können dabei verloren gehen.</p>
+    ${appLockEnabled?'<button type="button" class="btn secondary" data-action="app-lock-now">Jetzt sperren</button>':''}
     ${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</section>${screenshotSettingsHtml()}`;
 }
+// A separate top-layer modal covers the finance UI without closing or rebuilding
+// the underlying forms. Unsubmitted values stay only in the live WebView.
+function renderLocked():void{
+  document.documentElement.classList.add('app-privacy-covered');
+  let cover=document.querySelector<HTMLDialogElement>('#app-privacy-cover');
+  if(!cover){
+    cover=document.createElement('dialog');
+    cover.id='app-privacy-cover';
+    cover.setAttribute('aria-label','FieLanzen App-Schutz');
+    cover.addEventListener('cancel',e=>e.preventDefault());
+    document.body.appendChild(cover);
+  }
+  cover.innerHTML=`<main class="app-locked"><div class="app-lock-card"><div class="app-lock-mark">F</div><h1>${appUnlocked?'FieLanzen geschützt':'FieLanzen gesperrt'}</h1>
+    ${appUnlocked?'<p>Die Finanzansicht ist im Hintergrund verdeckt.</p>':`<p>Entsperre die App mit Fingerabdruck oder Geräte-PIN.</p>
+    <button type="button" class="btn primary" data-action="app-unlock" ${appUnlockInProgress||backgroundStamp!==null?'disabled':''}>${appUnlockInProgress?'Android-Entsperrung läuft …':'App entsperren'}</button>`}
+    ${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</div></main>`;
+  if(!cover.open)cover.showModal();
+}
+function dismissPrivacyCover():void{
+  const cover=document.querySelector<HTMLDialogElement>('#app-privacy-cover');
+  document.documentElement.classList.remove('app-privacy-covered');
+  if(cover){cover.close();cover.remove();}
+}
 function lockScreen():void{
-  if(!appLockEnabled||!appUnlocked||appUnlockInProgress)return;
+  if(!appLockEnabled||appUnlockInProgress)return;
   appUnlocked=false;
-  document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(d=>d.close());
-  render();
+  renderLocked();
+}
+function backgroundApp():void{
+  if(appUnlockInProgress||backgroundStamp!==null)return;
+  backgroundStamp={wallMs:Date.now(),monotonicMs:performance.now()};
+  if(!appLockEnabled)return;
+  if(appLockTimeoutSeconds===0)lockScreen();
+  else renderLocked();
+}
+function foregroundApp():void{
+  if(document.visibilityState==='hidden'||appUnlockInProgress||backgroundStamp===null)return;
+  const stamp=backgroundStamp;
+  backgroundStamp=null;
+  if(appLockEnabled){
+    if(backgroundExpired(stamp,{wallMs:Date.now(),monotonicMs:performance.now()},appLockTimeoutSeconds))lockScreen();
+    if(!appUnlocked){void unlockApp();return;}
+    dismissPrivacyCover();
+  }
+  refreshAfterResume();
 }
 async function unlockApp():Promise<void>{
-  if(!appLockEnabled){appUnlocked=true;return;}
-  if(appUnlockInProgress)return;
-  appUnlockInProgress=true;appLockError='';
-  try{await appLock().authenticate();appUnlocked=true;if(!storage)await initializeAppData();else render();}
-  catch(e){appLockError=e instanceof Error?e.message:'Entsperrung abgebrochen.';render();}
+  if(!appLockEnabled){appUnlocked=true;dismissPrivacyCover();return;}
+  if(appUnlockInProgress||backgroundStamp!==null)return;
+  appUnlockInProgress=true;appLockError='';renderLocked();
+  try{
+    const result=await appLock().authenticate();
+    if(!result.authenticated)throw new Error('Entsperrung nicht bestätigt.');
+    appUnlocked=true;
+  }catch(e){appLockError=e instanceof Error?e.message:'Entsperrung abgebrochen.';}
   finally{appUnlockInProgress=false;}
+  if(!appUnlocked){renderLocked();return;}
+  if(document.visibilityState==='hidden'){backgroundApp();return;}
+  dismissPrivacyCover();
+  if(!storage)await initializeAppData();
+  else {render();refreshAfterResume();}
 }
 async function toggleAppLock(enabled:boolean):Promise<void>{
+  if(appUnlockInProgress)return;
+  appUnlockInProgress=true;
   try{
     // Android native prompt must authenticate BEFORE changing the native preference.
     const status=await appLock().setEnabled({enabled});
-    appLockEnabled=status.enabled;screenshotsAllowed=status.screenshotsAllowed;appUnlocked=true;appLockError='';render();
+    appLockEnabled=status.enabled;screenshotsAllowed=status.screenshotsAllowed;
+    appLockTimeoutSeconds=normalizeLockTimeout(status.timeoutSeconds);
+    appUnlocked=true;appLockError='';render();
   }catch(e){appLockError=e instanceof Error?e.message:String(e);render();}
-}
-function renderLocked():void{
-  app.innerHTML=`<main class="app-locked"><div class="app-lock-card"><div class="app-lock-mark">F</div><h1>FieLanzen gesperrt</h1><p>Entsperre die App mit Fingerabdruck oder Geräte-PIN.</p>
-    <button type="button" class="btn primary" data-action="app-unlock" ${appUnlockInProgress?'disabled':''}>${appUnlockInProgress?'Android-Entsperrung läuft …':'App entsperren'}</button>${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</div></main>`;
+  finally{appUnlockInProgress=false;if(document.visibilityState==='hidden')backgroundApp();}
 }
 function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
+  if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
   applyTheme();
   app.innerHTML = `<header class="top"><span class="logo" aria-hidden="true"><img class="wolf-logo" src="./sea-wolves-logo.webp" alt=""/><span class="logo-fallback">F</span></span><div><div class="brand">FieLanzen <span style="font-weight:500">Offline</span></div><div class="subbrand">Eigenständige Finanzverwaltung</div></div><span class="top-pill">${serverMode?'SERVER':'LOKAL'}</span></header>
     <div class="mode-banner ${serverMode?'mode-server':'mode-local'}" role="status" aria-live="polite">
@@ -2028,6 +2085,7 @@ function bookingDialog(b?: Booking, clone = false): void {
   });
 }
 async function click(action: string, id?: number): Promise<void> {
+  if(backgroundStamp!==null)return;
   if(!appUnlocked){if(action==='app-unlock')await unlockApp();return;}
   if(action==='app-license'){showLicenseDialog();return;}
   if(action==='app-lock-enable'||action==='app-lock-disable'){await toggleAppLock(action==='app-lock-enable');return;}
@@ -2416,6 +2474,14 @@ document.addEventListener('change',e=>{
     expandedBookingId=null;
     render();return;
   }
+  if(target.id==='app-lock-timeout'){
+    if(!appLockEnabled||backgroundStamp!==null)return;
+    const seconds=Number(target.value);
+    void appLock().setTimeoutSeconds({seconds}).then(status=>{
+      appLockTimeoutSeconds=normalizeLockTimeout(status.timeoutSeconds);appLockError='';render();
+    }).catch(e=>{appLockError=e instanceof Error?e.message:String(e);render();});
+    return;
+  }
   if(target.id==='screenshots-allowed'){
     if(!runningNatively()){screenshotError='Screenshot-Schutz erfordert die installierte Android-App.';render();return;}
     const allowed=target.value==='allow';
@@ -2511,8 +2577,9 @@ document.addEventListener('input',e=>{
   expandedBookingId = null;
   updateBookingResults();
 });
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lockScreen();});
-window.addEventListener('pagehide',()=>{lockScreen();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')backgroundApp();else foregroundApp();});
+window.addEventListener('pagehide',()=>{backgroundApp();});
+window.addEventListener('pageshow',()=>{foregroundApp();});
 async function initializeAppData():Promise<void>{
   try {
     const startedAt=performance.now();
@@ -2557,7 +2624,8 @@ async function initializeAppData():Promise<void>{
       const status=await appLock().getStatus();
       appLockEnabled=status.enabled;
       screenshotsAllowed=status.screenshotsAllowed;
-      if(appLockEnabled){appUnlocked=false;renderLocked();await unlockApp();return;}
+      appLockTimeoutSeconds=normalizeLockTimeout(status.timeoutSeconds);
+      if(appLockEnabled){appUnlocked=false;renderLocked();if(document.visibilityState==='hidden'){backgroundApp();return;}await unlockApp();return;}
     }catch(e){
       app.innerHTML=`<main class="app-locked"><div class="app-lock-card"><h1>App-Schutz konnte nicht geprüft werden</h1><p>${esc(e instanceof Error?e.message:String(e))}</p><p>Keine Finanzdaten geladen. Bitte Android-Build prüfen.</p></div></main>`;
       return;
@@ -2570,7 +2638,12 @@ document.addEventListener('visibilitychange',()=>{
   if(!serverMode && document.visibilityState==='hidden' && storage && state.settings.autoBackup?.enabled && stageTimer!==null){
     clearTimeout(stageTimer);stageTimer=null;void stageCurrentSnapshot();
   }
-  if(document.visibilityState==='visible' && storage && appUnlocked){
+});
+
+function refreshAfterResume():void{
+  // Refresh only outside an open form; the existing submit handlers reload on save.
+  // Never replace controls or issue a competing server refresh while editing.
+  if(storage && appUnlocked && backgroundStamp===null && !document.querySelector('dialog[open]:not(#app-privacy-cover)')){
     if(serverMode)void loadRemoteServer();
     else void runDue().catch(e=>{message=String(e);render();});
     if(runningNatively()) {
@@ -2578,18 +2651,18 @@ document.addEventListener('visibilitychange',()=>{
       catch(error) {console.error('Android-Backup-Status:',error);}
     }
   }
-});
+}
 
 // System Back closes an open dialog or returns from a section to the overview.
 // No dependency on the web preview; never interferes with stored finance data.
 if (runningNatively()) {
   void import('@capacitor/app').then(({App}) => {
-    void App.addListener('pause',()=>lockScreen());
-    void App.addListener('resume',()=>{if(appLockEnabled&&!appUnlocked&&!appUnlockInProgress)void unlockApp();});
+    void App.addListener('pause',()=>backgroundApp());
+    void App.addListener('resume',()=>foregroundApp());
     return App.addListener('backButton', async()=>{
-    const dialog=document.querySelector<HTMLDialogElement>('dialog[open]');
+    if(!appUnlocked||backgroundStamp!==null||appUnlockInProgress)return;
+    const dialog=document.querySelector<HTMLDialogElement>('dialog[open]:not(#app-privacy-cover)');
     if(dialog){dialog.close();return;}
-    if(!appUnlocked)return;
     if(view!=='home'){view='home';render();return;}
     await App.exitApp();
   });}).catch(error=>console.warn('Android lifecycle/button',error));
