@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.8 (13.12.2026) – Hotfix SQLite-Verbindung beim Sprachwechsel
+- Sprachwechsel ohne WebView-Neustart, keine erneute Datenbankinitialisierung oder Entsperrung.
+- Native Verbindungskonsistenz prüfen, vorhandene Verbindung wiederverwenden und parallele Initialisierung verhindern.
+- Sperrzeit-Beschriftungen unmittelbar übersetzen. Keine Änderungen an Finanzdaten, Datenbankschema, Sicherungen oder Dashboard.
+- Reguläre Version 0.2.8, versionCode 20800.
+
 ## 0.2.7 (13.12.2026) – Deutsch-/Englisch-Oberfläche
 - Sprachauswahl unter Mehr → Einstellungen → Sprache: Systemeinstellung, Deutsch oder English. Geräteweit gespeichert, lokal und im Servermodus nutzbar.
 - Bestehenden Übersetzungskatalog des Finanzdashboards als Grundlage übernommen und um Android-spezifische Menüs, Buchungsformulare, Einstellungen, Sicherheits- und Sicherungsdialoge ergänzt.

@@ -47,8 +47,8 @@ test('a change in either mode saves to the existing settings record, not the Das
 
 test('new release has updated native identity and stays compatible with signed 0.2.4 install',()=>{
   const version=JSON.parse(source('package.json')).version;
-  assert.equal(version,'0.2.7');
-  assert.match(source('src/main.ts'),/APP_VERSION='0\.2\.7'/);
+  assert.equal(version,'0.2.8');
+  assert.match(source('src/main.ts'),/APP_VERSION='0\.2\.8'/);
   assert.match(source('scripts/configure-android.py'),/version_code=major\*1000000\+minor\*10000\+patch\*100/);
   assert.ok(20500>20400);
   assert.match(source('capacitor.config.ts'),/de\.fielanzen\.offline/);

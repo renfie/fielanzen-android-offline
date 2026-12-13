@@ -103,7 +103,7 @@ export function transformUi(source,path){
     if(ts.isObjectLiteralExpression(p)||ts.isArrayLiteralExpression(p))return display(p);
     if(ts.isElementAccessExpression(p)&&p.expression===node)return display(p);
     if(ts.isParameter(p)&&p.initializer===node)return p.name.getText(sf)==='label'&&p.parent.name?.getText(sf)==='showDialog';
-    if(ts.isVariableDeclaration(p)&&p.initializer===node)return /^(?:message|kindText|display|appLockError|backupError|screenshotError|LOCK_TIMEOUT_OPTIONS)$/.test(p.name.getText(sf));
+    if(ts.isVariableDeclaration(p)&&p.initializer===node)return /^(?:message|kindText|display|appLockError|backupError|screenshotError)$/.test(p.name.getText(sf));
     if(ts.isArrowFunction(p)&&p.body===node&&ts.isVariableDeclaration(p.parent))return /^(kindName|kindLabel)$/.test(p.parent.name.getText(sf));
     if(ts.isReturnStatement(p)){
       let owner=p.parent;while(owner&&!ts.isFunctionLike(owner))owner=owner.parent;

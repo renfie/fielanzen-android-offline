@@ -38,7 +38,7 @@ import type {ServerRecurringRule,ServerRecurringDraft,ServerRecurringMode,Server
 import {readBookingList,saveBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
 import {appLock} from './app-lock.js';
 import {applyLanguage,saveLanguage,languageSettingsHtml,uiEnglish} from './i18n.js';
-import {LOCK_TIMEOUT_OPTIONS,normalizeLockTimeout,backgroundExpired,type BackgroundStamp} from './app-lock-timeout.js';
+import {lockTimeoutOptions,normalizeLockTimeout,backgroundExpired,type BackgroundStamp} from './app-lock-timeout.js';
 import {bookingCardHtml} from './booking-card-ui.js';
 import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,type MasterDataResource} from './server-master-data.js';
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
@@ -48,7 +48,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.7';
+export const APP_VERSION='0.2.8';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1660,7 +1660,7 @@ function appLockSettingsHtml():string{
     <p class="muted small">Fingerabdruck oder die sichere Displaysperre (PIN, Muster/Passwort) deines Galaxy-Geräts. Automatische Sperre nach der eingestellten Zeit außerhalb der App; kein neues App-Passwort nötig. Die Funktion verschlüsselt exportierte Backups nicht.</p>
     <button type="button" class="btn ${appLockEnabled?'secondary':'primary'}" data-action="${appLockEnabled?'app-lock-disable':'app-lock-enable'}">${appLockEnabled?'App-Sperre deaktivieren':'App-Sperre aktivieren'}</button>
     <label class="field" for="app-lock-timeout">Automatisch sperren nach
-      <select id="app-lock-timeout" ${appLockEnabled?'':'disabled'}>${LOCK_TIMEOUT_OPTIONS.map(([seconds,label])=>`<option value="${seconds}" ${appLockTimeoutSeconds===seconds?'selected':''}>${label}</option>`).join('')}</select>
+      <select id="app-lock-timeout" ${appLockEnabled?'':'disabled'}>${lockTimeoutOptions(uiEnglish()).map(([seconds,label])=>`<option value="${seconds}" ${appLockTimeoutSeconds===seconds?'selected':''}>${label}</option>`).join('')}</select>
     </label><p class="muted small">Die Zeit beginnt beim Verlassen der App. Bei kurzer Rückkehr bleibt das Formular geöffnet. Auch nach Ablauf bleiben Eingaben im Arbeitsspeicher erhalten. Bei einem vollständigen App-Neustart ist eine Entsperrung erforderlich; ungespeicherte Eingaben können dabei verloren gehen.</p>
     ${appLockEnabled?'<button type="button" class="btn secondary" data-action="app-lock-now">Jetzt sperren</button>':''}
     ${appLockError?`<p class="error" role="alert">${esc(appLockError)}</p>`:''}</section>${screenshotSettingsHtml()}`;
@@ -2480,10 +2480,10 @@ document.addEventListener('change',e=>{
     render();return;
   }
   if(target.id==='preferred-language'){
-    // Rebuild all module-level labels on the next start. No finance data is changed.
+    // Re-render only: a WebView reload leaves the native SQLite connection alive.
     // Avoid discarding a currently pending server request or open form.
     if(serverWriteBusy||document.querySelector('dialog[open]')){render();return;}
-    try{saveLanguage(target.value);window.location.reload();}
+    try{saveLanguage(target.value);render();}
     catch(e){message=e instanceof Error?e.message:String(e);render();}
     return;
   }
@@ -2593,7 +2593,10 @@ document.addEventListener('input',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')backgroundApp();else foregroundApp();});
 window.addEventListener('pagehide',()=>{backgroundApp();});
 window.addEventListener('pageshow',()=>{foregroundApp();});
+let initializingAppData=false;
 async function initializeAppData():Promise<void>{
+  if(initializingAppData)return;
+  initializingAppData=true;
   try {
     const startedAt=performance.now();
     storage=await openStorage();
@@ -2628,7 +2631,7 @@ async function initializeAppData():Promise<void>{
   }catch(e){
     app.innerHTML=`<main class="wrap"><div class="card"><h1>App kann nicht gestartet werden</h1><p class="error">${esc(e instanceof Error?e.message:e)}</p><p class="muted">Der lokale Datenspeicher konnte nicht geöffnet werden. Der lokale Datenspeicher konnte nicht geöffnet werden.</p></div></main>`;
     console.error(e);
-  }
+  }finally{initializingAppData=false;}
 }
 // Never open SQLite or issue API calls before the native screen lock is cleared.
 (async()=>{

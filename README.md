@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.7` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.8` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -136,4 +136,8 @@ Under **More → Settings → App lock → Automatically lock after**, select im
 
 ## German / English interface (0.2.7)
 
-**More → Settings → Language** offers **System default (automatic)**, **Deutsch** and **English**. This device-only preference applies to local and dashboard server modes, including offline use. The app reloads to apply the choice; app lock still requires authentication on startup. The dashboard's existing German/English catalog has been reused as a read-only baseline and extended for Android. The build localizes static UI text, labels, dialogs and confirmations rather than translating rendered user data. Account/category/payee names, notes, API fields, confirmation keywords and financial records remain unchanged. App-owned biometric prompt title and subtitle follow the choice; Android system dialogs, server-supplied errors and some less common technical or diagnostic texts may still use the original language. Amount entry and storage formats are unchanged. See [bilingual release notes](docs/releases/v0.2.7.md).
+**More → Settings → Language** offers **System default (automatic)**, **Deutsch** and **English**. This device-only preference applies to local and dashboard server modes, including offline use. Since 0.2.8 the app re-renders in place; app lock still requires authentication on a cold startup. The dashboard's existing German/English catalog has been reused as a read-only baseline and extended for Android. The build localizes static UI text, labels, dialogs and confirmations rather than translating rendered user data. Account/category/payee names, notes, API fields, confirmation keywords and financial records remain unchanged. App-owned biometric prompt title and subtitle follow the choice; Android system dialogs, server-supplied errors and some less common technical or diagnostic texts may still use the original language. Amount entry and storage formats are unchanged. See [bilingual release notes](docs/releases/v0.2.7.md).
+
+## 0.2.8 – Language-switch startup hotfix
+
+Language changes now re-render the existing UI without restarting the WebView, reconnecting to SQLite or requesting a new fingerprint. Native startup checks connection consistency and reuses an existing connection where possible. If 0.2.7 reports `CreateConnection: Connection fielanzen_offline already exists`, force-stop the app and reopen or install 0.2.8 over it. Do not uninstall or clear app data. Existing finance data, backup formats and API are unchanged. See [release notes](docs/releases/v0.2.8.md).

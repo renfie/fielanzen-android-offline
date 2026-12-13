@@ -10,6 +10,9 @@ declare module '@capacitor-community/sqlite' {
   export class SQLiteConnection {
     constructor(plugin: any);
     createConnection(...args:any[]): Promise<any>;
+    checkConnectionsConsistency():Promise<{result?:boolean}>;
+    isConnection(database:string,readonly:boolean):Promise<{result?:boolean}>;
+    retrieveConnection(database:string,readonly:boolean):Promise<any>;
   }
 }
 

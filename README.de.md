@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.7` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.8` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -136,4 +136,8 @@ Unter **Mehr → Einstellungen → App-Sperre → Automatisch sperren nach** ste
 
 ## Deutsche und englische Oberfläche (0.2.7)
 
-Unter **Mehr → Einstellungen → Sprache** stehen **Systemeinstellung (automatisch)**, **Deutsch** und **English** zur Auswahl. Die geräteinterne Einstellung gilt lokal und im Dashboard-Servermodus, auch ohne Internet. Die App lädt sich beim Wechsel neu; die App-Sperre bleibt beim Start aktiv. Der bestehende Deutsch-/Englisch-Katalog des Finanzdashboards wurde lesend als Grundlage übernommen und um Android-Texte ergänzt. Der Build übersetzt fest eingebaute Oberflächentexte, Beschriftungen, Dialoge und Sicherheitsabfragen, nicht die angezeigten Nutzerdaten. Konten-, Kategorien- und Empfängernamen, Notizen, API-Felder, Bestätigungswörter und Finanzdaten bleiben unverändert. Titel und Untertitel des app-eigenen Fingerabdruckdialogs folgen der Auswahl; Android-Systemdialoge, vom Server gelieferte Fehler und einzelne seltene technische bzw. Diagnosetexte können noch in der ursprünglichen Sprache erscheinen. Betragseingabe und Speicherformate bleiben unverändert. Siehe [zweisprachige Release Notes](docs/releases/v0.2.7.md).
+Unter **Mehr → Einstellungen → Sprache** stehen **Systemeinstellung (automatisch)**, **Deutsch** und **English** zur Auswahl. Die geräteinterne Einstellung gilt lokal und im Dashboard-Servermodus, auch ohne Internet. Seit 0.2.8 wird die Oberfläche direkt aktualisiert; die App-Sperre bleibt beim vollständigen Start aktiv. Der bestehende Deutsch-/Englisch-Katalog des Finanzdashboards wurde lesend als Grundlage übernommen und um Android-Texte ergänzt. Der Build übersetzt fest eingebaute Oberflächentexte, Beschriftungen, Dialoge und Sicherheitsabfragen, nicht die angezeigten Nutzerdaten. Konten-, Kategorien- und Empfängernamen, Notizen, API-Felder, Bestätigungswörter und Finanzdaten bleiben unverändert. Titel und Untertitel des app-eigenen Fingerabdruckdialogs folgen der Auswahl; Android-Systemdialoge, vom Server gelieferte Fehler und einzelne seltene technische bzw. Diagnosetexte können noch in der ursprünglichen Sprache erscheinen. Betragseingabe und Speicherformate bleiben unverändert. Siehe [zweisprachige Release Notes](docs/releases/v0.2.7.md).
+
+## 0.2.8 – Hotfix für Sprachwechsel und App-Start
+
+Der Sprachwechsel aktualisiert jetzt die vorhandene Oberfläche ohne WebView-Neustart, neue SQLite-Verbindung oder erneute Fingerabdruckabfrage. Beim nativen Start wird die Verbindungskonsistenz geprüft und eine vorhandene Verbindung nach Möglichkeit wiederverwendet. Bei `CreateConnection: Connection fielanzen_offline already exists` unter 0.2.7 die App zwangsweise beenden und öffnen oder 0.2.8 darüber installieren. Nicht deinstallieren und keine App-Daten löschen. Finanzdaten, Sicherungsformate und API bleiben unverändert. Siehe [Release Notes](docs/releases/v0.2.8.md).

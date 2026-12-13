@@ -66,12 +66,12 @@ test('one language setting for both modes, no data synchronization, documented r
  const main=read('src/main.ts'),native=read('native/de/fielanzen/offline/FieLanzenAppLockPlugin.java');
  assert.match(main,/\$\{languageSettingsHtml\(\)\}/);
  assert.match(main,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)\+languageSettingsHtml\(\)/);
- assert.match(main,/saveLanguage\(target.value\);window.location.reload\(\)/);
+ assert.match(main,/saveLanguage\(target.value\);render\(\)/);
+ assert.doesNotMatch(main,/window\.location\.reload\(/);
  assert.match(read('src/i18n.ts'),/localStorage\.setItem\(KEY,next\)/);
  assert.doesNotMatch(read('src/i18n.ts'),/fetch\(|apiCall\(|storage\.saveSettings/);
  assert.match(native,/setTitle\(english \? "Unlock FieLanzen"/);
- assert.equal(JSON.parse(read('package.json')).version,'0.2.7');
- assert.match(read('src/main.ts'),/APP_VERSION='0\.2\.7'/);
+ // Current release identity is checked in release-version.test.mjs.
  for(const p of ['README.md','README.de.md','CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/0\.2\.7/);
  const notes=read('docs/releases/v0.2.7.md');
  for(const marker of ['## Änderungen (Deutsch)','## Changes (English)','20700','SHA256'])assert.ok(notes.includes(marker));

@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.8 (13 December 2026) – SQLite connection hotfix
+- Switch languages without WebView restart, reopening the database or reauthentication.
+- Check native connection consistency, reuse existing connections and prevent concurrent initialization.
+- Update lock timeout labels immediately. Finance data, schema, backups and dashboard unchanged.
+- Regular version 0.2.8, versionCode 20800.
+
 ## 0.2.7 (13 December 2026) – German / English interface
 - Language choice under More → Settings → Language: system default, Deutsch or English. Device-level preference for local and server mode.
 - Reuse the dashboard translation catalog as a baseline, extended with Android-specific menus, forms, settings, security and backup dialogs.

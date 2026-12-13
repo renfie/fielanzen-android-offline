@@ -1,3 +1,4 @@
+import {connectExistingLedger} from './sqlite-connection.js';
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
 //
@@ -261,8 +262,7 @@ class NativeStorage implements Storage {
   async init(): Promise<void> {
     const { CapacitorSQLite, SQLiteConnection } = await import('@capacitor-community/sqlite');
     const sqlite = new SQLiteConnection(CapacitorSQLite);
-    this.db = await sqlite.createConnection('fielanzen_offline', false, 'no-encryption', 1, false);
-    await this.db.open();
+    this.db = await connectExistingLedger(sqlite);
     await this.db.execute('PRAGMA foreign_keys = ON;');
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
@@ -541,7 +541,14 @@ class NativeStorage implements Storage {
 
 }
 
-export async function openStorage(): Promise<Storage> {
+let storagePromise:Promise<Storage>|undefined;
+export function openStorage():Promise<Storage>{
+  if(!storagePromise){
+    storagePromise=initializeStorage().catch(error=>{storagePromise=undefined;throw error;});
+  }
+  return storagePromise;
+}
+async function initializeStorage(): Promise<Storage> {
   const cap = (window as typeof window & {Capacitor?: {isNativePlatform?: () => boolean}}).Capacitor;
   if (cap?.isNativePlatform?.()) {
     const storage = new NativeStorage();
