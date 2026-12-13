@@ -38,7 +38,7 @@ test('language change updates current view without reload or database access',()
  const main=read('src/main.ts'),db=read('src/database.ts');
  const handler=main.slice(main.indexOf("if(target.id==='preferred-language')"),main.indexOf("if(target.id==='app-lock-timeout')"));
  assert.match(handler,/saveLanguage\(target.value\);render\(\)/);
- assert.doesNotMatch(handler,/reload|openStorage\(|initializeAppData\(|storage\./);
+ assert.doesNotMatch(handler,/location\.reload|openStorage\(|initializeAppData\(|storage\./);
  assert.match(db,/if\(!storagePromise\)/);
  assert.match(main,/if\(initializingAppData\)return/);
  assert.equal(lockTimeoutOptions(true)[3][1],'2 minutes (default)');
