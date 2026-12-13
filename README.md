@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.5` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.6` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -129,3 +129,7 @@ See the [full bilingual v0.2.4 release notes](docs/releases/v0.2.4.md), includin
 Under **More → Settings**, users with appropriate permissions can now **create accounts, categories including children, and payees** on the connected Dashboard server. Account creation is admin-only and starts at zero balance; editors can create categories and payees. All writes use the encrypted pending UUID workflow and never touch local SQLite finance records.
 
 **Server prerequisite:** The running Dashboard must have the Mobile API from **1.9.62-dev.5** or a later implementation advertising **`master_data_write`**. Without it, the app continues to show read-only master-data lists and does not submit unsupported operations. Upgrading the Android APK does not automatically deploy the server extension. See [bilingual v0.2.5 release notes](docs/releases/v0.2.5.md).
+
+## App lock grace period and retained forms (0.2.6)
+
+Under **More → Settings → App lock → Automatically lock after**, select immediately, 30 seconds, 1, 2, 5, 10 or 15 minutes (default: 2 minutes). This private device setting applies to local and Dashboard server modes. The finance view is covered in the background. Returning within the grace period does not require another fingerprint; after expiry or manual lock, Android authentication is required. An open booking form retains its input even after reauthentication while the same WebView remains alive. Drafts are not written to storage or the server; a cold start requires authentication and unsaved input may be lost if Android terminates the app. See [bilingual release notes](docs/releases/v0.2.6.md).
