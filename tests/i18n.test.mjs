@@ -65,7 +65,7 @@ test('all transformed UI files still parse as TypeScript',()=>{
 test('one language setting for both modes, no data synchronization, documented release',()=>{
  const main=read('src/main.ts'),native=read('native/de/fielanzen/offline/FieLanzenAppLockPlugin.java');
  assert.match(main,/\$\{languageSettingsHtml\(\)\}/);
- assert.match(main,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+languageSettingsHtml\(\)/);
+ assert.match(main,/serverSettingsHtml\(remote,state\.settings\.theme\)\+appLockSettingsHtml\(\)\+licenseSettingsHtml\(\)\+languageSettingsHtml\(\)/);
  assert.match(main,/saveLanguage\(target.value\);window.location.reload\(\)/);
  assert.match(read('src/i18n.ts'),/localStorage\.setItem\(KEY,next\)/);
  assert.doesNotMatch(read('src/i18n.ts'),/fetch\(|apiCall\(|storage\.saveSettings/);

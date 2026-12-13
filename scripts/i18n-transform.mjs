@@ -68,7 +68,7 @@ export function transformUi(source,path){
       if(parts.length===1){edits.push({start:p.lit.getStart(sf),end:p.lit.end,text:choice(p.lit.text,en)});}
       else{
         const lit=p.lit,start=lit.getStart(sf)+1,end=lit.end-(lit.kind===ts.SyntaxKind.TemplateTail?1:2);
-        edits.push({start,end,text:'+choice(lit.text,en)+'});
+        edits.push({start,end,text:String.fromCharCode(36,123)+choice(lit.text,en)+'}'});
       }
     }
   };
