@@ -6,12 +6,13 @@
 
 import {registerPlugin} from '@capacitor/core';
 import {runningNatively} from './file-export.js';
-interface LockState {enabled:boolean;screenshotsAllowed:boolean;}
+interface LockState {enabled:boolean;screenshotsAllowed:boolean;timeoutSeconds:number;}
 interface NativeAppLock {
   getStatus():Promise<LockState>;
   authenticate():Promise<{authenticated:boolean}>;
   setEnabled(options:{enabled:boolean}):Promise<LockState>;
   setScreenshotsAllowed(options:{allowed:boolean}):Promise<LockState>;
+  setTimeoutSeconds(options:{seconds:number}):Promise<LockState>;
 }
 // Native AndroidX BiometricPrompt, with secure Android device credential fallback.
 // Proxy must be returned synchronously; never Promise.resolve(proxy).
