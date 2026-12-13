@@ -9,8 +9,8 @@ import {runningNatively} from './file-export.js';
 interface LockState {enabled:boolean;screenshotsAllowed:boolean;timeoutSeconds:number;}
 interface NativeAppLock {
   getStatus():Promise<LockState>;
-  authenticate():Promise<{authenticated:boolean}>;
-  setEnabled(options:{enabled:boolean}):Promise<LockState>;
+  authenticate(options:{language:'de'|'en'}):Promise<{authenticated:boolean}>;
+  setEnabled(options:{enabled:boolean;language:'de'|'en'}):Promise<LockState>;
   setScreenshotsAllowed(options:{allowed:boolean}):Promise<LockState>;
   setTimeoutSeconds(options:{seconds:number}):Promise<LockState>;
 }
