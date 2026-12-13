@@ -227,3 +227,34 @@ jobs:
                 --notes-file "$RUNNER_TEMP/notes-${OLD_TAG}.md"
             fi
           done
+
+
+  retire-broken-027:
+    name: Retire superseded release 0.2.7
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build-apk.outputs.release_tag == 'v0.2.8' && needs.build-apk.result == 'success' && (needs.publish-release.result == 'success' || needs.publish-release.result == 'skipped') }}
+    needs: [build-apk, publish-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Verify replacement, refresh notes and withdraw old APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never remove the old release unless its replacement is published with both assets.
+          gh release view v0.2.8 --repo "$REPO" --json isDraft,assets \
+            --jq '(.isDraft == false) and ([.assets[] | select(.name == "FieLanzen-Offline-0.2.8-release.apk" or .name == "FieLanzen-Offline-0.2.8-release.apk.sha256") | select(.size > 0)] | length == 2)' \
+            | grep -qx true
+          node scripts/release-notes.mjs v0.2.8 "$RUNNER_TEMP/notes-v0.2.8.md"
+          gh release edit v0.2.8 --repo "$REPO" --notes-file "$RUNNER_TEMP/notes-v0.2.8.md"
+          # Keep the historical Git tag and commits for traceability; remove the release and its downloadable assets.
+          if gh release view v0.2.7 --repo "$REPO" >/dev/null 2>&1; then
+            gh release delete v0.2.7 --repo "$REPO" --yes
+          fi

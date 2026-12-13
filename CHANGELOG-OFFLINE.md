@@ -2,18 +2,14 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
-## 0.2.8 (13.12.2026) – Hotfix SQLite-Verbindung beim Sprachwechsel
-- Sprachwechsel ohne WebView-Neustart, keine erneute Datenbankinitialisierung oder Entsperrung.
-- Native Verbindungskonsistenz prüfen, vorhandene Verbindung wiederverwenden und parallele Initialisierung verhindern.
-- Sperrzeit-Beschriftungen unmittelbar übersetzen. Keine Änderungen an Finanzdaten, Datenbankschema, Sicherungen oder Dashboard.
-- Reguläre Version 0.2.8, versionCode 20800.
-
-## 0.2.7 (13.12.2026) – Deutsch-/Englisch-Oberfläche
-- Sprachauswahl unter Mehr → Einstellungen → Sprache: Systemeinstellung, Deutsch oder English. Geräteweit gespeichert, lokal und im Servermodus nutzbar.
-- Bestehenden Übersetzungskatalog des Finanzdashboards als Grundlage übernommen und um Android-spezifische Menüs, Buchungsformulare, Einstellungen, Sicherheits- und Sicherungsdialoge ergänzt.
-- Statische Übersetzung im Build statt nachträglicher Übersetzung von Nutzerdaten. Kontonamen, Kategorien, Empfänger, Notizen, API-Felder und Bestätigungswörter bleiben unverändert.
-- Fingerabdruckdialog (app-eigene Texte) berücksichtigt die Sprache; System-, Server- und einzelne technische Meldungen können weiterhin in ihrer ursprünglichen Sprache erscheinen. App lädt beim Wechsel neu.
-- Keine Dashboard- oder Datenbankänderung. Reguläre Version 0.2.7, versionCode 20700; [Release Notes](docs/releases/v0.2.7.md).
+## 0.2.8 (13.12.2026) – Deutsch-/Englisch-Oberfläche und stabiler Sprachwechsel
+- Sprachauswahl unter **Mehr → Einstellungen → Sprache**: Systemeinstellung, Deutsch oder English. Geräteweit gespeichert, lokal und im Servermodus auch offline nutzbar.
+- Bestehenden Übersetzungskatalog des Finanzdashboards lesend übernommen und um Android-spezifische Menüs, Buchungsformulare, Auswertungen, Einstellungen, Sicherheits- und Sicherungsdialoge ergänzt.
+- Statische Übersetzung im Build; Konten-, Kategorien- und Empfängernamen, Notizen, API-Felder und Bestätigungswörter bleiben unverändert. App-eigene Fingerabdrucktexte berücksichtigen die Sprache; System-, Server- und einzelne technische Meldungen können weiterhin in ihrer ursprünglichen Sprache erscheinen.
+- Sprachwechsel ohne WebView-Neustart, erneute Datenbankinitialisierung oder Entsperrung. Sperrzeit-Beschriftungen werden unmittelbar aktualisiert.
+- Native SQLite-Verbindungskonsistenz prüfen, vorhandene Verbindung wiederverwenden und parallele Initialisierung verhindern.
+- Ersetzt die fehlerhafte Zwischenversion 0.2.7 (doppelte SQLite-Verbindung beim Sprachwechsel). Keine Änderung an Finanzdaten, Datenbankschema, Sicherungen oder Dashboard.
+- Reguläre Version 0.2.8, versionCode 20800; [Release Notes](docs/releases/v0.2.8.md).
 
 ## 0.2.6 (13.12.2026) – App-Sperrzeit und Buchungsentwürfe
 - Einstellbare Sperrzeit außerhalb der App: sofort, 30 Sekunden, 1, 2, 5, 10 oder 15 Minuten; Standard 2 Minuten, native private Einstellung für beide Datenquellen.

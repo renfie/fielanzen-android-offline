@@ -2,18 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
-## 0.2.8 (13 December 2026) – SQLite connection hotfix
-- Switch languages without WebView restart, reopening the database or reauthentication.
-- Check native connection consistency, reuse existing connections and prevent concurrent initialization.
-- Update lock timeout labels immediately. Finance data, schema, backups and dashboard unchanged.
-- Regular version 0.2.8, versionCode 20800.
-
-## 0.2.7 (13 December 2026) – German / English interface
-- Language choice under More → Settings → Language: system default, Deutsch or English. Device-level preference for local and server mode.
-- Reuse the dashboard translation catalog as a baseline, extended with Android-specific menus, forms, settings, security and backup dialogs.
-- Static build localization instead of translating user data. Account/category/payee names, notes, API fields and confirmation keywords remain unchanged.
-- App-owned biometric prompt text follows the language; system, server and some technical messages may retain their original language. The app reloads when switching.
-- No dashboard or database changes. Regular version 0.2.7, versionCode 20700; [release notes](docs/releases/v0.2.7.md).
+## 0.2.8 (13 December 2026) – German / English interface and reliable language switching
+- Language choice under **More → Settings → Language**: system default, Deutsch or English. Device-level preference for both modes, including offline use.
+- Reuse the dashboard translation catalog read-only and extend it for Android menus, transaction forms, reports, settings, security and backup dialogs.
+- Static build localization; account/category/payee names, notes, API fields and confirmation keywords remain unchanged. App-owned biometric prompt text follows the language; system, server and some technical messages may retain their original language.
+- Switch languages without WebView restart, reopening the database or reauthentication. Update lock timeout labels immediately.
+- Check native SQLite connection consistency, reuse existing connections and prevent concurrent initialization.
+- Supersedes faulty intermediate version 0.2.7 (duplicate SQLite connection on language switch). Finance data, schema, backups and dashboard unchanged.
+- Regular version 0.2.8, versionCode 20800; [release notes](docs/releases/v0.2.8.md).
 
 ## 0.2.6 (13 December 2026) – App lock grace period and retained forms
 - Configurable background lock delay: immediate, 30 seconds, 1, 2, 5, 10 or 15 minutes; default 2 minutes, native private preference shared by both modes.
