@@ -53,7 +53,9 @@ export function transformUi(source,path){
         textRegion(last,start);
         for(const a of m[0].matchAll(/\b(?:placeholder|aria-label|aria-description|title)\s*=\s*(["'])(.*?)\1/gs)){
           const offset=a.index+a[0].indexOf(a[1])+1;
-          region(start+offset,start+offset+a[2].length,true);
+          const lo=start+offset,hi=lo+a[2].length;
+          for(let i=0;i<exprs.length;i++)if(pieces[i].end>=lo&&pieces[i].end<hi)textExpressions.add(exprs[i]);
+          region(lo,hi,true);
         }
         last=start+m[0].length;
       }
@@ -74,7 +76,7 @@ export function transformUi(source,path){
     const p=node.parent;if(!p)return false;
     if(textExpressions.has(node))return true;
     if(ts.isConditionalExpression(p))return p.condition!==node&&display(p);
-    if(ts.isParenthesizedExpression(p))return display(p);
+    if(ts.isParenthesizedExpression(p)||ts.isAsExpression(p)||ts.isSatisfiesExpression(p))return display(p);
     if(ts.isBinaryExpression(p)){
       if(p.operatorToken.kind===ts.SyntaxKind.PlusToken)return display(p);
       if(p.operatorToken.kind===ts.SyntaxKind.EqualsToken&&p.right===node){
@@ -88,7 +90,7 @@ export function transformUi(source,path){
       if(ts.isNewExpression(p)&&name==='Error')return i===0;
       if(name==='showDialog')return i===0||i===3;
       if(name==='option'||name==='options')return i===1;
-      if(name==='kpi'||name==='highlight')return i===0||i===2;
+      if(name==='kpi'||name==='highlight')return i===0||i===2||(name==='highlight'&&i===1);
       if(name==='esc'||name==='escapeHtml'||name==='String')return display(p);
       return false;
     }
