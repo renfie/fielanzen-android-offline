@@ -38,6 +38,7 @@ import type {ServerRecurringRule,ServerRecurringDraft,ServerRecurringMode,Server
 import {readBookingList,saveBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
 import {appLock} from './app-lock.js';
 import {bookingCardHtml} from './booking-card-ui.js';
+import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,type MasterDataResource} from './server-master-data.js';
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
 import {renderHistory,localHistoryReport,historyBounds,type HistoryFilter} from './history-view.js';
 import {monthFromIndex,monthIndex} from './monthly-api.js';
@@ -45,7 +46,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.4';
+export const APP_VERSION='0.2.5';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -1049,9 +1050,14 @@ async function loadRemoteServer(preservePages=false):Promise<void>{
     if(!(await client.capabilities()))throw new Error('Dashboard-Mobile-API v1 ist nicht bestätigt.');
     const session=await client.session();
     remote.session=session; // Authenticated; a faulty booking row must not masquerade as bad credentials.
-    const [accounts,categories,payees,first,monthlySupported,reconciliationSupported]=await Promise.all([client.accounts(),client.categories(),client.payees(),client.bookings(),client.monthlyReportsSupported().catch(()=>false),client.reconciliationSupported().catch(()=>false)]);
+    const masterDataSupported=await client.masterDataSupported().catch(()=>false);
+    const [accounts,categories,payees,first,monthlySupported,reconciliationSupported,currencies]=await Promise.all([
+      client.accounts(),client.categories(),client.payees(),client.bookings(),
+      client.monthlyReportsSupported().catch(()=>false),client.reconciliationSupported().catch(()=>false),
+      masterDataSupported?client.currencies():Promise.resolve([])
+    ]);
     const pending=parsePending((await secure.getPending()).json);
-    remote={...remote,session,accounts,categories,payees,bookings:first.items,nextBefore:first.nextBefore,pending,error:'',loading:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,expandedBookingId:null,
+    remote={...remote,session,accounts,categories,payees,currencies,masterDataSupported,bookings:first.items,nextBefore:first.nextBefore,pending,error:'',loading:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,expandedBookingId:null,
       monthlySupported,reconciliationSupported,homeMonthly:null,historyMonthly:null,homeMonthlyError:'',historyMonthlyError:''};
     if(!accounts.some(a=>a.currency===remote.reportCurrencyFilter))
       remote.reportCurrencyFilter=accounts[0]?.currency??'EUR';
@@ -1177,6 +1183,99 @@ function remotePicker(dlg:HTMLDialogElement, id:string, menuId:string, items:()=
     if(row){field.value=row.name;if(hidden)hidden.value=String(row.id);modified=false;close();field.focus({preventScroll:true});}
   });
 }
+/** Server-only master-data forms. Never call local Storage or use browser
+ * cookie endpoints. Pending POST is encrypted before network send. */
+function serverMasterDataDialog(resource:MasterDataResource):void{
+  if(!serverMode||view!=='settings'||remote.loading||serverLoadBusy||
+     !remote.masterDataSupported||!remote.session?.canWrite||
+     remote.pending||serverWriteBusy||
+     (resource==='accounts'&&remote.session.role!=='admin')){
+    remote.error='Stammdaten-Anlage nicht freigegeben. Bitte Mobile-API, Berechtigungen und offene Schreibaufträge prüfen.';
+    render();return;
+  }
+  if(resource==='accounts'&&!remote.currencies.length){
+    remote.error='Keine vorhandenen Server-Währungen verfügbar. Bitte zuerst die Währung im Dashboard prüfen.';
+    render();return;
+  }
+  const names:{[K in MasterDataResource]:string}={
+    accounts:'Konto',categories:'Kategorie',payees:'Empfänger'
+  };
+  const display=names[resource];
+  const curr=remote.currencies;
+  const preferred=remote.accounts.find(a=>a.id===remoteDefaultAccount())?.currency??'EUR';
+  const currencyOptions=curr.map(c=>'<option value="'+esc(c.code)+'" '+
+    (c.code===preferred?'selected':'')+'>'+esc(c.code)+' · '+esc(c.symbol)+'</option>').join('');
+  const categoryParents=(kind:string):string=>{
+    const candidates=remote.categories.filter(c=>c.kind===kind);
+    return '<option value="0">– Hauptkategorie –</option>'+
+      candidates.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+  };
+  const additional=resource==='accounts'?
+    '<label class="field">Währung<select id="master-currency" required>'+currencyOptions+'</select></label>'+
+    '<p class="notice">Das neue Serverkonto beginnt mit 0 Saldo. Den tatsächlichen Kontostand kannst du anschließend getrennt abgleichen. Bereits vorhandene Salden bleiben unverändert.</p>':
+    resource==='categories'?
+    '<label class="field">Buchungsart<select id="master-kind"><option value="expense">Ausgabe</option><option value="income">Einnahme</option></select></label>'+
+    '<label class="field">Oberkategorie<select id="master-parent">'+categoryParents('expense')+'</select></label>':
+    '<p class="muted small">Legt einen Empfänger unabhängig von einer Buchung auf dem Server an.</p>';
+  const dlg=document.createElement('dialog');
+  dlg.innerHTML='<div class="modal-head"><h2>Server-'+display+' anlegen</h2>'+
+    '<button type="button" class="btn text close-modal" aria-label="Schließen">✕</button></div>'+
+    '<form class="modal-body" novalidate><div id="dialog-error" role="alert"></div>'+
+    '<p class="muted small">Dieser Eintrag wird nur auf '+esc(remote.server)+' angelegt. Lokale Daten bleiben getrennt.</p>'+
+    '<label class="field">Name<input id="master-title" required maxlength="'+(resource==='payees'?'120':'100')+
+    '" autocomplete="off" placeholder="Name eingeben"></label>'+additional+
+    '<div class="modal-actions"><button type="button" class="btn secondary close-modal">Abbrechen</button>'+
+    '<button type="submit" class="btn primary">Auf dem Server anlegen</button></div></form>';
+  document.body.appendChild(dlg);
+  const close=()=>dlg.close();
+  dlg.querySelectorAll('.close-modal').forEach(button=>button.addEventListener('click',close));
+  dlg.addEventListener('close',()=>dlg.remove());
+  if(resource==='categories'){
+    const kind=dlg.querySelector<HTMLSelectElement>('#master-kind')!;
+    const parent=dlg.querySelector<HTMLSelectElement>('#master-parent')!;
+    kind.addEventListener('change',()=>{parent.innerHTML=categoryParents(kind.value);});
+  }
+  let sending=false;
+  dlg.querySelector<HTMLFormElement>('form')!.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(sending||remote.pending)return;
+    const submit=dlg.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const errorEl=dlg.querySelector<HTMLElement>('#dialog-error')!;
+    errorEl.textContent='';errorEl.className='';
+    try{
+      const title=dlg.querySelector<HTMLInputElement>('#master-title')!.value;
+      const currencyCode=dlg.querySelector<HTMLSelectElement>('#master-currency')?.value;
+      const kind=dlg.querySelector<HTMLSelectElement>('#master-kind')?.value;
+      const parentRaw=dlg.querySelector<HTMLSelectElement>('#master-parent')?.value;
+      const parentId=parentRaw&&parentRaw!=='0'?Number(parentRaw):null;
+      if(resource==='accounts'&&!remote.currencies.some(c=>c.code===currencyCode))
+        throw new Error('Währung ist auf dem Server nicht vorhanden.');
+      if(resource==='categories'&&parentId!==null&&
+         !remote.categories.some(c=>c.id===parentId&&c.kind===kind))
+        throw new Error('Oberkategorie passt nicht zur Buchungsart.');
+      const payload=prepareMasterDataBody(resource,title,{currencyCode,kind,parentId});
+      const matchName=payload.title.toLocaleLowerCase('de');
+      if(resource==='accounts'&&remote.accounts.some(a=>a.name.toLocaleLowerCase('de')===matchName)||
+         resource==='payees'&&remote.payees.some(p=>p.name.toLocaleLowerCase('de')===matchName)||
+         resource==='categories'&&remote.categories.some(c=>c.name.toLocaleLowerCase('de')===matchName&&
+          c.kind===payload.kind&&(c.parentId??null)===(payload.parent_id??null)))
+        throw new Error('Ein Eintrag mit diesem Namen existiert bereits.');
+      if(!window.confirm('„'+payload.title+'“ wirklich als neues Server-'+display+' anlegen?\\n\\nDie lokale Finanzdatenbank bleibt unverändert.'))return;
+      sending=true;submit.disabled=true;
+      const request=createMasterDataPending(remote.server,resource,payload);
+      await issueServerWrite(request);
+      dlg.close();
+    }catch(error){
+      errorEl.className='error';
+      errorEl.textContent=error instanceof Error?error.message:String(error);
+      if(!remote.pending){sending=false;submit.disabled=false;}
+      else errorEl.textContent+=' Unklarer Schreibauftrag gespeichert: erst auf dem Server klären, nicht erneut als neuen Auftrag senden.';
+    }
+  });
+  dlg.showModal();
+  dlg.querySelector<HTMLInputElement>('#master-title')?.focus();
+}
+
 function serverCreateDialog(booking?:RemoteBooking):void{
   if(!serverMode||!remote.session?.canWrite||remote.pending||serverWriteBusy){remote.error='Der Server erlaubt gerade keine neue Schreiboperation.';render();return;}
   const source=remote.accounts.find(a=>a.id===booking?.accountId)??remote.accounts.find(a=>a.id===remoteDefaultAccount())??remote.accounts.find(a=>a.active);
@@ -1436,10 +1535,20 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
     await (await connectedServerClient()).write(request);
     await secure.clearPending();remote.pending=null;
     const recurringWrite=request.path.startsWith('/api/mobile/v1/recurring');
-    message=recurringWrite?'Serverregel bestätigt. Die Serveransichten werden aktualisiert.':'Serverbuchung bestätigt. Konten und Buchungen werden neu geladen.';
+    const masterWrite=/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.exec(request.path);
+    message=masterWrite?'Neuer Server-Stammdatensatz bestätigt. Konten, Kategorien und Empfänger werden aktualisiert.':
+      recurringWrite?'Serverregel bestätigt. Die Serveransichten werden aktualisiert.':
+      'Serverbuchung bestätigt. Konten und Buchungen werden neu geladen.';
     await loadRemoteServer();
     if(recurringWrite)await loadRemoteRecurring();
   }catch(error){
+    // For the NEW master-data endpoints, only an explicit HTTP rejection is
+    // definitive. Network/timeout/5xx outcomes remain encrypted and blocked.
+    if(/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)&&
+       error instanceof DashboardApiError&&masterDataErrorStatusIsDefinitive(error.status)){
+      try{await secure.clearPending();remote.pending=null;}
+      catch{/* keep the original intent on disk if clearing fails */ }
+    }
     // An unknown network outcome is NOT retried with a new UUID automatically.
     remote.error=error instanceof Error?error.message:'Serveroperation nicht bestätigt.';
     if(error instanceof DashboardApiError && error.code==='conflict')remote.error+=' Die Revision ist nicht mehr aktuell. Bitte auf dem Server prüfen.';
@@ -1933,9 +2042,12 @@ async function click(action: string, id?: number): Promise<void> {
       'server-recurring-reload','server-recurring-add','server-recurring-edit','server-recurring-save-mode',
       'server-recurring-post','server-recurring-delete',
       'server-switch-local','server-save-default','server-forget-token','server-retry-pending','server-discard-pending',
-      'server-reconcile-account']);
+      'server-reconcile-account','server-add-account','server-add-category','server-add-payee']);
     if(!allowed.has(action)){remote.error='Lokale Funktionen sind im Servermodus gesperrt. Zuerst zu Lokal wechseln.';render();return;}
     switch(action){
+      case 'server-add-account':serverMasterDataDialog('accounts');return;
+      case 'server-add-category':serverMasterDataDialog('categories');return;
+      case 'server-add-payee':serverMasterDataDialog('payees');return;
       case 'server-save-default':{
         const chosen=Number(document.querySelector<HTMLSelectElement>('#srv-default-account')?.value||0);
         if(chosen&&!remote.accounts.some(a=>a.id===chosen&&a.active)){remote.error='Bitte ein aktives Serverkonto auswählen.';render();return;}

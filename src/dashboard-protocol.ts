@@ -9,7 +9,8 @@ export type RemoteKind='expense'|'income'|'transfer';
 export type HttpMethod='GET'|'POST'|'PUT'|'DELETE';
 export interface DashboardSession {financeMode:string;access:string;canWrite:boolean;role:string;}
 export interface RemoteAccount {id:number;name:string;currency:string;symbol:string;decimals:number;balanceMinor:number;projectedBalanceMinor:number;active:boolean;includedInTotal:boolean;}
-export interface RemoteCategory {id:number;name:string;kind:'income'|'expense';}
+export interface RemoteCategory {id:number;name:string;kind:'income'|'expense';parentId?:number|null;}
+export interface RemoteCurrency {code:string;symbol:string;decimals:number;}
 export interface RemotePayee {id:number;name:string;}
 export interface RemoteBooking {id:number;revision:string;kind:RemoteKind;date:string;accountId:number;toAccountId:number|null;categoryId:number;amountMinor:number;payeeTitle:string;note:string;isRecurring?:boolean;isRuleMatched?:boolean;}
 export interface RemotePage {items:RemoteBooking[];nextBefore:string|null;}
@@ -47,8 +48,23 @@ export function parseAccounts(input:unknown):RemoteAccount[]{
 export function parseCategories(input:unknown):RemoteCategory[]{return rows(input,'categories').map(r=>{
   if(!obj(r))throw new Error('Ungültige Serverkategorie.');
   if(r.kind!=='income'&&r.kind!=='expense')throw new Error('Unbekannte Kategorieart vom Server.');
-  return{id:pos(r.id,'Kategorie-ID'),name:label(r.name,'Kategorienamen'),kind:r.kind};
+  return{id:pos(r.id,'Kategorie-ID'),name:label(r.name,'Kategorienamen'),kind:r.kind,
+    parentId:r.parent_id==null?null:pos(r.parent_id,'Oberkategorie-ID')};
 });}
+export function parseCurrencies(input:unknown):RemoteCurrency[]{
+  const result=rows(input,'currencies').map(r=>{
+    if(!obj(r)||typeof r.code!=='string'||!/^[A-Z]{3}$/.test(r.code))
+      throw new Error('Ungültiger Währungscode in der Serverantwort.');
+    if(typeof r.symbol!=='string'||r.symbol.length>20)
+      throw new Error('Ungültiges Währungssymbol.');
+    const decimals=nonnegative(r.decimals,'Nachkommastellen');
+    if(decimals>6)throw new Error('Ungültige Nachkommastellen.');
+    return {code:r.code,symbol:r.symbol,decimals};
+  });
+  if(new Set(result.map(x=>x.code)).size!==result.length)
+    throw new Error('Doppelte Währung im Serverergebnis.');
+  return result;
+}
 export function parsePayees(input:unknown):RemotePayee[]{return rows(input,'payees').map(r=>{
   if(!obj(r))throw new Error('Ungültiger Serverempfänger.');return{id:pos(r.id,'Empfänger-ID'),name:label(r.name,'Empfängernamen')};
 });}
@@ -128,7 +144,7 @@ export function parsePending(input:string):PendingWrite|null{
   if(!input)return null;
   let p:unknown;try{p=JSON.parse(input);}catch{throw new Error('Gespeicherte Serveroperation ist beschädigt.');}
   if(!obj(p)||!['POST','PUT','DELETE'].includes(String(p.method))||typeof p.server!=='string'||typeof p.path!=='string'||
-    !/^\/api\/mobile\/v1\/(?:bookings(?:\/\d+)?|recurring(?:\/\d+(?:\/(?:mode|post))?)?|accounts\/[1-9]\d*\/reconcile)$/.test(p.path)||typeof p.idempotencyKey!=='string'||
+    !/^\/api\/mobile\/v1\/(?:bookings(?:\/\d+)?|recurring(?:\/\d+(?:\/(?:mode|post))?)?|accounts\/[1-9]\d*\/reconcile|accounts|categories|payees)$/.test(p.path)||typeof p.idempotencyKey!=='string'||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.idempotencyKey))
     throw new Error('Gespeicherte Serveroperation hat ein ungültiges Format.');
   if(/^\/api\/mobile\/v1\/accounts\/[1-9]\d*\/reconcile$/.test(p.path)){

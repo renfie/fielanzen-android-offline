@@ -4,7 +4,7 @@
 // This program is free software under the GNU GPL v2.
 // See LICENSE for the complete license text.
 
-import type {RemoteAccount,RemoteBooking,RemoteCategory,DashboardSession,PendingWrite,RemotePayee} from './dashboard-protocol.js';
+import type {RemoteAccount,RemoteBooking,RemoteCategory,DashboardSession,PendingWrite,RemotePayee,RemoteCurrency} from './dashboard-protocol.js';
 import type {AppTheme} from './types.js';
 import {themeSettingsHtml} from './theme-settings.js';
 import {readBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
@@ -17,7 +17,7 @@ import type {ServerRecurringRule} from './server-recurring.js';
 export type ServerPeriod='7'|'30'|'90'|'180'|'all';
 export interface ServerViewData {
   server:string;session:DashboardSession|null;accounts:RemoteAccount[];categories:RemoteCategory[];
-  payees:RemotePayee[];bookings:RemoteBooking[];nextBefore:string|null;error:string;loading:boolean;
+  payees:RemotePayee[];currencies:RemoteCurrency[];masterDataSupported:boolean;bookings:RemoteBooking[];nextBefore:string|null;error:string;loading:boolean;
   pending:PendingWrite|null;reconciliationSupported:boolean;visibleCount:number;homeVisibleCount:number;searchHome:string;searchBookings:string;
   expandedBookingId:number|null;balancesOpen:boolean;filtersOpen:boolean;
   period:ServerPeriod;periodExplicit:boolean;kindFilter:'all'|RemoteBooking['kind'];
@@ -35,7 +35,7 @@ const currentMonth=():string=>{
   return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 };
 export const emptyServerData=():ServerViewData=>({
-  server:'',session:null,accounts:[],categories:[],payees:[],bookings:[],nextBefore:null,
+  server:'',session:null,accounts:[],categories:[],payees:[],currencies:[],masterDataSupported:false,bookings:[],nextBefore:null,
   error:'',loading:false,pending:null,reconciliationSupported:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,
   searchHome:'',searchBookings:'',expandedBookingId:null,balancesOpen:false,filtersOpen:false,
   period:'30',periodExplicit:false,kindFilter:'all',accountFilter:'all',categoryFilter:'all',
@@ -410,6 +410,11 @@ function localDefault(server:string):number{
   try{return Number(localStorage.getItem('fielanzen-server-default:'+server)||0);}catch{return 0;}
 }
 export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
+  const canWriteMaster=data.masterDataSupported && data.session?.canWrite===true && !data.pending && !data.loading;
+  const accountWrite=canWriteMaster&&data.session?.role==='admin';
+  const writeNotice=data.masterDataSupported?
+    (data.session?.canWrite?'Die Anlage erfolgt ausschließlich auf dem Dashboard-Server.': 'Dein API-Schlüssel hat keine Schreibberechtigung.'):
+    'Der Dashboard-Server unterstützt die neue Stammdaten-Anlage noch nicht. Bitte zuerst die Mobile-API aktualisieren.';
   const defaultOptions=data.accounts.filter(a=>a.active).map(a=>`<option value="${a.id}" ${localDefault(data.server)===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
   const accountRows=data.accounts.map(a=>`<div class="settings-line"><div class="setting-details"><strong>${esc(a.name)}</strong>
     <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span></div>
@@ -423,18 +428,22 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
       <button type="button" class="btn secondary" data-action="server-switch-local" ${data.pending?'disabled':''}>Zum lokalen Modus wechseln</button>
       ${data.pending?'<p class="warning">Zuerst den offenen Server-Schreibauftrag im Dashboard klären.</p>':''}</section>
     <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Konten (${data.accounts.length})</strong>
-      <small>Serverkonten · Nur Anzeige</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}</div></details>
+      <small>Serverkonten · ${accountWrite?'Neue Konten anlegen möglich':'Anlage mit Administratorzugang und aktueller API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
+      <div class="disclosure-body">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}
+      ${accountWrite?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-account">+ Konto anlegen</button></div>':''}</div></details>
     <section class="card"><h2>Standardkonto</h2><label class="field">Konto für neue Serverbuchungen
       <select id="srv-default-account"><option value="0">Erstes aktives Serverkonto</option>${defaultOptions}</select></label>
       <button class="btn secondary" data-action="server-save-default">Standardkonto speichern</button>
       <p class="muted small">Nur eine Einstellung auf diesem Gerät. Sie verändert keine lokalen oder serverseitigen Buchungen.</p></section>
     <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Kategorien (${data.categories.length})</strong>
-      <small>Vom Server gelesen · Nur Anzeige</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${categories||'<div class="empty">Keine Serverkategorien verfügbar.</div>'}</div></details>
+      <small>Vom Server gelesen · ${canWriteMaster?'Neue Kategorien anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
+      <div class="disclosure-body">${categories||'<div class="empty">Keine Serverkategorien verfügbar.</div>'}
+      ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-category">+ Kategorie anlegen</button></div>':''}</div></details>
     <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Empfänger (${data.payees.length})</strong>
-      <small>Vom Server gelesen · Nur Anzeige</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}</div></details>
+      <small>Vom Server gelesen · ${canWriteMaster?'Neue Empfänger anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
+      <div class="disclosure-body">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}
+      ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-payee">+ Empfänger anlegen</button></div>':''}</div></details>
+    <p class="muted small">${esc(writeNotice)} Neue Konten beginnen mit 0 Saldo; den tatsächlichen Kontostand kannst du danach separat abgleichen. Bereits vorhandene Buchungen werden nicht verändert.</p>
     ${bookingListSettingsHtml(readBookingList())}
     ${themeSettingsHtml(theme)}
     <section class="card"><div class="section-title"><h2>Dashboard-Verbindung</h2>

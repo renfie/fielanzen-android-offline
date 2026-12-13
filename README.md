@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.4` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.5` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -123,3 +123,9 @@ See the [full bilingual v0.2.3 release notes](docs/releases/v0.2.3.md). Finance 
 Transaction cards now show a **“Notiz: …”** preview directly below the date/category without opening details. It works in **Overview → Bookings** and **Bookings** in both local SQLite and authenticated Dashboard server mode, matching the mobile Dashboard web page. Blank notes do not add a row; long notes are clamped to two lines in compact lists, and the complete text stays available in expanded details. It reuses existing local and Mobile API `note` data with no extra network calls, database changes or finance data migration.
 
 See the [full bilingual v0.2.4 release notes](docs/releases/v0.2.4.md), including upgrade and SHA256 instructions.
+
+## Creating Dashboard server master data (0.2.5)
+
+Under **More → Settings**, users with appropriate permissions can now **create accounts, categories including children, and payees** on the connected Dashboard server. Account creation is admin-only and starts at zero balance; editors can create categories and payees. All writes use the encrypted pending UUID workflow and never touch local SQLite finance records.
+
+**Server prerequisite:** The running Dashboard must have the Mobile API from **1.9.62-dev.5** or a later implementation advertising **`master_data_write`**. Without it, the app continues to show read-only master-data lists and does not submit unsupported operations. Upgrading the Android APK does not automatically deploy the server extension. See [bilingual v0.2.5 release notes](docs/releases/v0.2.5.md).

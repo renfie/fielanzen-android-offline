@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.4` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.5` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -123,3 +123,9 @@ Alle Details stehen in den [vollständigen deutsch-englischen Release Notes](doc
 In der Android-App werden Notizen jetzt **ohne Aufklappen** direkt bei jeder Buchung als **„Notiz: …“** angezeigt – sowohl im Bereich **Übersicht → Buchungen** als auch im Reiter **Buchungen**, im lokalen SQLite-Modus und im Dashboard-Servermodus. Damit entspricht die Darstellung der mobilen Finanzdashboard-Webseite. Nur Buchungen mit einer vorhandenen Notiz erhalten die zusätzliche Zeile. Lange Texte werden in der Vorschau auf zwei Zeilen begrenzt und bleiben in den aufgeklappten Details vollständig erhalten. Die Buchungsfelder werden unverändert aus der lokalen Datenbank bzw. der bereits vorhandenen Mobile-API-Antwort gelesen; keine zusätzliche API oder Datenbankmigration.
 
 Die vollständigen [Release Notes für Version 0.2.4](docs/releases/v0.2.4.md) beschreiben die Änderungen auf Deutsch und Englisch einschließlich Upgrade- und SHA256-Informationen.
+
+## Stammdaten auch im Dashboard-Servermodus anlegen (0.2.5)
+
+Unter **Mehr → Einstellungen** können jetzt – sofern die serverseitige Capability **`master_data_write`** und die nötigen Rechte vorliegen – **Konten**, **Kategorien** (auch Unterkategorien) und **Empfänger** direkt auf dem Dashboard-Server angelegt werden. Konten starten mit 0 Saldo; ein Ist-Saldo lässt sich anschließend separat abgleichen. Nur Administratoren dürfen Konten anlegen, Kategorien und Empfänger auch berechtigte Editoren.
+
+**Abhängigkeit:** Auf dem produktiven Dashboard muss die neue Mobile-API aus **1.9.62-dev.5** oder neuer mit der genannten Capability installiert sein. Ohne Server-Update bleibt die Android-Anzeige bewusst lesend; ein Android-Release allein installiert keine Serverfunktionen. Neue Schreibaufträge werden nach dem vorhandenen UUID-/Pending-Verfahren abgesichert und verändern nie die lokale SQLite-Datenbank. Siehe die [vollständigen deutschen und englischen Release Notes für v0.2.5](docs/releases/v0.2.5.md).

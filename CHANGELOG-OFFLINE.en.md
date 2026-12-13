@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.5 (2026-12-13) – Create server accounts, categories and payees
+- Add **More → Settings** actions to create Dashboard server accounts, income/expense categories including children, and standalone payees.
+- Admin-only account creation; authorized editors/admins may create categories and payees. Capability `master_data_write` gates features safely on older servers.
+- New accounts start at zero balance and require a configured server currency. Creation forms validate and confirm before writing; server lists reload after acknowledged success.
+- Encrypted pending requests use stable UUID idempotency keys; definitive HTTP rejections allow correcting the request. Local SQLite records, backups and exports are unchanged.
+- **Backend dependency:** Deploy Dashboard Mobile API `1.9.62-dev.5` or later advertising `master_data_write` to the actual running server before use.
+- Stable signed Android **0.2.5**, `versionCode` **20500**, full [bilingual release notes](docs/releases/v0.2.5.md) and SHA256.
+
 ## 0.2.4 (2026-12-12) – Show notes directly in transaction lists
 - Show an inline **“Notiz: …”** preview beneath date/category on collapsed booking cards, matching the mobile Finanzdashboard website.
 - Applies to both **Overview → Bookings** and **Bookings**, in both **local SQLite** and **Dashboard server** mode through the shared card renderer.

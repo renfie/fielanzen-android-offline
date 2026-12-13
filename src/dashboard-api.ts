@@ -12,7 +12,8 @@ import {CapacitorHttp} from '@capacitor/core';
 import {runningNatively} from './file-export.js';
 import {mtlsHttp,useMtlsFor} from './mtls-http.js';
 import {isClientCertificateChallenge} from './dashboard-connection.js';
-import {DashboardApiError,parseAccounts,parseCategories,parsePayees,parseBookings,parseSession,parseCapabilities} from './dashboard-protocol.js';
+import {DashboardApiError,parseAccounts,parseCategories,parseCurrencies,parsePayees,parseBookings,parseSession,parseCapabilities} from './dashboard-protocol.js';
+import {masterDataCapability} from './server-master-data.js';
 import {recurringCapability,parseServerRecurringRules} from './server-recurring.js';
 import {reconciliationCapability} from './server-reconciliation.js';
 import {mobileWriteBody,mobileErrorDetail} from './server-write-payload.js';
@@ -88,6 +89,8 @@ export class DashboardClient {
   accounts():Promise<RemoteAccount[]>{return apiCall(this.base,API+'/accounts','GET',this.token).then(parseAccounts);}
   categories():Promise<RemoteCategory[]>{return apiCall(this.base,API+'/categories','GET',this.token).then(parseCategories);}
   payees():Promise<RemotePayee[]>{return apiCall(this.base,API+'/payees','GET',this.token).then(parsePayees);}
+  currencies(){return apiCall(this.base,API+'/currencies','GET',this.token).then(parseCurrencies);}
+  masterDataSupported():Promise<boolean>{return apiCall(this.base,API+'/capabilities').then(masterDataCapability);}
   recurringSupported():Promise<boolean>{
     return apiCall(this.base,API+'/capabilities').then(recurringCapability);
   }

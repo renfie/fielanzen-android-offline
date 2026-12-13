@@ -2,6 +2,15 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.5 (13.12.2026) – Konten, Kategorien und Empfänger auf dem Server anlegen
+- Unter **Mehr → Einstellungen** lassen sich im Dashboard-Servermodus Konten, Kategorien inklusive Unterkategorien und Empfänger unabhängig von einer Buchung neu anlegen.
+- Kontoanlage für Administratoren, Kategorien-/Empfängeranlage für schreibberechtigte Admins und Editoren. Die neue Capability `master_data_write` verhindert Schreibversuche auf ältere Server.
+- Neue Konten beginnen mit 0 Saldo; Bestandskonten und Finanzbuchungen bleiben unverändert. Ein vorhandener Server-Währungscode ist erforderlich.
+- Eigene Dialoge mit Bestätigung und Eingabeprüfung; die Server-Stammdatenlisten werden nach bestätigter Speicherung aktualisiert.
+- Verschlüsselte Auftragsablage und unveränderte UUID bei unklaren Antworten; sicher erkannte HTTP-Ablehnungen geben die korrigierbare Eingabe wieder frei.
+- **Serverabhängigkeit:** Dashboard-Mobile-API ab `1.9.62-dev.5` oder später mit `master_data_write` muss tatsächlich auf dem Server installiert sein. Keine Änderung der lokalen SQLite-Finanzdaten, Backups oder Exporte.
+- Regulär signiertes Android-Update **0.2.5**, `versionCode` **20500**; [Release Notes auf Deutsch und Englisch](docs/releases/v0.2.5.md), SHA256-Prüfsumme.
+
 ## 0.2.4 (12.12.2026) – Notizen direkt in den Buchungslisten
 - Buchungen mit Notiz zeigen im eingeklappten Zustand jetzt bereits **„Notiz: …“** unter Datum und Kategorie – wie auf der mobilen Webseite des Finanzdashboards.
 - Die Anzeige gilt unter **Übersicht → Buchungen** und im Reiter **Buchungen** gleichermaßen, im **lokalen Modus** und im **Dashboard-Servermodus** über die gemeinsame Buchungskarte.

@@ -84,16 +84,12 @@ test('mobile notes are readable in narrow layouts and dark theme',()=>{
  assert.match(css,/html\[data-theme="dark"\] \.booking-note-preview/);
 });
 
-test('version 0.2.4 includes release notes, README and bilingual changelog',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'0.2.4');
- assert.match(read('src/main.ts'),/APP_VERSION='0\.2\.4'/);
+test('historical 0.2.4 note-preview release is documented',()=>{
  const notes=read('docs/releases/v0.2.4.md');
  assert.match(notes,/## Änderungen \(Deutsch\)/);
  assert.match(notes,/## Changes \(English\)/);
  assert.match(notes,/Notiz/);
  assert.match(notes,/20400/);
- assert.match(read('README.de.md'),/0\.2\.4/);
- assert.match(read('README.md'),/0\.2\.4/);
  assert.match(read('CHANGELOG-OFFLINE.md'),/## 0\.2\.4/);
  assert.match(read('CHANGELOG-OFFLINE.en.md'),/## 0\.2\.4/);
 });
