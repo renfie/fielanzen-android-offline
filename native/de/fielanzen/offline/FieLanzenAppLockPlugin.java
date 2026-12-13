@@ -120,16 +120,17 @@ public class FieLanzenAppLockPlugin extends Plugin {
     }
     private synchronized void endPrompt() { promptOpen = false; }
     private void verify(PluginCall call, Runnable afterSuccess) {
+        final boolean english = "en".equals(call.getString("language"));
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            call.reject("Diese App-Sperre benötigt Android 11 oder neuer.");return;
+            call.reject(english ? "App lock requires Android 11 or later." : "Diese App-Sperre benötigt Android 11 oder neuer.");return;
         }
         final int authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG |
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL;
         int readiness = BiometricManager.from(getContext()).canAuthenticate(authenticators);
         if (readiness != BiometricManager.BIOMETRIC_SUCCESS) {
-            call.reject("Keine sichere Android-Displaysperre verfügbar. Fingerabdruck oder Geräte-PIN zuerst unter Android einrichten.");return;
+            call.reject(english ? "No secure Android screen lock available. Configure fingerprint or device PIN first." : "Keine sichere Android-Displaysperre verfügbar. Fingerabdruck oder Geräte-PIN zuerst unter Android einrichten.");return;
         }
-        if (!beginPrompt()) {call.reject("Android-Entsperrung läuft bereits.");return;}
+        if (!beginPrompt()) {call.reject(english ? "Android authentication is already in progress." : "Android-Entsperrung läuft bereits.");return;}
         getActivity().runOnUiThread(() -> {
             try {
                 FragmentActivity activity = (FragmentActivity)getActivity();
@@ -139,19 +140,19 @@ public class FieLanzenAppLockPlugin extends Plugin {
                         endPrompt();afterSuccess.run();
                     }
                     @Override public void onAuthenticationError(int code, @NonNull CharSequence error) {
-                        endPrompt();call.reject("Entsperrung abgebrochen oder fehlgeschlagen: " + error);
+                        endPrompt();call.reject((english ? "Authentication canceled or failed: " : "Entsperrung abgebrochen oder fehlgeschlagen: ") + error);
                     }
                     @Override public void onAuthenticationFailed() {
                         // Android keeps the system prompt open for another fingerprint try.
                     }
                 });
                 BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("FieLanzen entsperren")
-                    .setSubtitle("Fingerabdruck oder Android-Geräte-PIN")
+                    .setTitle(english ? "Unlock FieLanzen" : "FieLanzen entsperren")
+                    .setSubtitle(english ? "Fingerprint or Android device PIN" : "Fingerabdruck oder Android-Geräte-PIN")
                     .setAllowedAuthenticators(authenticators).build();
                 prompt.authenticate(info);
             } catch (Exception ex) {
-                endPrompt();call.reject("Android-Entsperrdialog konnte nicht geöffnet werden: " + ex.getMessage());
+                endPrompt();call.reject((english ? "Android authentication dialog could not open: " : "Android-Entsperrdialog konnte nicht geöffnet werden: ") + ex.getMessage());
             }
         });
     }
