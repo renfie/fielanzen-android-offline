@@ -29,6 +29,8 @@ public class FieLanzenAppLockPlugin extends Plugin {
     public static final String PREFS = "FieLanzenAppLock";
     public static final String ENABLED = "enabled";
     public static final String SCREENSHOTS_ALLOWED = "screenshots_allowed";
+    private static final String TIMEOUT_SECONDS = "timeout_seconds";
+    private static final int DEFAULT_TIMEOUT_SECONDS = 120;
     private boolean promptOpen = false;
 
     private SharedPreferences prefs() {
@@ -42,9 +44,28 @@ public class FieLanzenAppLockPlugin extends Plugin {
         SharedPreferences current = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         return current.getBoolean(SCREENSHOTS_ALLOWED, !current.getBoolean(ENABLED, false));
     }
+    private static boolean validTimeout(int seconds) {
+        return seconds == 0 || seconds == 30 || seconds == 60 || seconds == 120 ||
+                seconds == 300 || seconds == 600 || seconds == 900;
+    }
+    private int timeoutSeconds() {
+        int seconds = prefs().getInt(TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS);
+        return validTimeout(seconds) ? seconds : 0;
+    }
+    @PluginMethod public void setTimeoutSeconds(PluginCall call) {
+        Integer seconds = call.getInt("seconds");
+        if (seconds == null || !validTimeout(seconds)) {
+            call.reject("Ungültige Sperrzeit.");return;
+        }
+        if (!prefs().edit().putInt(TIMEOUT_SECONDS, seconds).commit()) {
+            call.reject("Sperrzeit konnte nicht gespeichert werden.");return;
+        }
+        call.resolve(status());
+    }
     private JSObject status() {
         JSObject ret = new JSObject();
         ret.put("enabled", enabled());
+        ret.put("timeoutSeconds", timeoutSeconds());
         ret.put("screenshotsAllowed", screenshotsAllowed(getContext()));
         return ret;
     }
