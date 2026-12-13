@@ -2,6 +2,13 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.6 (13 December 2026) – App lock grace period and retained forms
+- Configurable background lock delay: immediate, 30 seconds, 1, 2, 5, 10 or 15 minutes; default 2 minutes, native private preference shared by both modes.
+- Finance UI covered in the background; no new fingerprint within the grace period. Authentication after expiry or manual lock.
+- Open forms remain in memory even after authentication; no automatic draft persistence or upload. Android process termination may lose unsaved input.
+- No competing automatic refresh while a dialog is open. Dashboard, API, SQLite schema and backup formats unchanged.
+- Regular version 0.2.6, versionCode 20600; [release notes](docs/releases/v0.2.6.md).
+
 ## 0.2.5 (2026-12-13) – Create server accounts, categories and payees
 - Add **More → Settings** actions to create Dashboard server accounts, income/expense categories including children, and standalone payees.
 - Admin-only account creation; authorized editors/admins may create categories and payees. Capability `master_data_write` gates features safely on older servers.
