@@ -545,3 +545,10 @@ html[data-theme="dark"] .history-pie-legend-row{border-color:#3e4c54}
 }
 .booking-note-prefix{font-weight:600}
 html[data-theme="dark"] .booking-note-preview{color:#b6c1ca}
+
+/* Top-layer privacy shield: the underlying open form stays intact but invisible/inert. */
+html.app-privacy-covered #app,
+html.app-privacy-covered dialog:not(#app-privacy-cover){visibility:hidden!important;}
+html.app-privacy-covered dialog:not(#app-privacy-cover)::backdrop{visibility:hidden!important;}
+html dialog#app-privacy-cover[open]{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#1e2933;box-shadow:none;overflow:hidden;color:#f7f8f9;}
+#app-privacy-cover::backdrop{background:#1e2933;}
