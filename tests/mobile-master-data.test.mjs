@@ -107,8 +107,7 @@ test('Android server-mode dialog sends only authorized master data, no local SQL
 });
 
 test('version 0.2.5 includes the full German and English documentation',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'0.2.5');
- assert.match(read('src/main.ts'),/APP_VERSION='0\.2\.5'/);
+ // Current release identity is checked in release-version.test.mjs.
  const notes=read('docs/releases/v0.2.5.md');
  for(const marker of ['## Änderungen (Deutsch)','## Changes (English)',
   'Stammdaten','Master data','20500','SHA256'])assert.ok(notes.includes(marker),marker);
