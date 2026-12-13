@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.6` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.7` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -133,3 +133,7 @@ Unter **Mehr → Einstellungen** können jetzt – sofern die serverseitige Capa
 ## Einstellbare App-Sperrzeit und erhaltene Formulare (0.2.6)
 
 Unter **Mehr → Einstellungen → App-Sperre → Automatisch sperren nach** stehen sofort, 30 Sekunden, 1, 2, 5, 10 oder 15 Minuten zur Auswahl (Standard: 2 Minuten). Die geräteinterne Einstellung gilt lokal und im Dashboard-Servermodus. Im Hintergrund wird die Finanzansicht verdeckt. Bei kurzer Rückkehr ist kein weiterer Fingerabdruck nötig; nach Ablauf oder „Jetzt sperren“ ist die Android-Entsperrung erforderlich. Offene Buchungsformulare behalten auch nach erneuter Entsperrung ihre Eingaben, solange dieselbe WebView läuft. Entwürfe werden nicht gespeichert oder an den Server geschickt. Beim vollständigen Neustart ist eine Entsperrung nötig; beendet Android den Prozess, können ungespeicherte Eingaben verloren gehen. Siehe [zweisprachige Release Notes](docs/releases/v0.2.6.md).
+
+## Deutsche und englische Oberfläche (0.2.7)
+
+Unter **Mehr → Einstellungen → Sprache** stehen **Systemeinstellung (automatisch)**, **Deutsch** und **English** zur Auswahl. Die geräteinterne Einstellung gilt lokal und im Dashboard-Servermodus, auch ohne Internet. Die App lädt sich beim Wechsel neu; die App-Sperre bleibt beim Start aktiv. Der bestehende Deutsch-/Englisch-Katalog des Finanzdashboards wurde lesend als Grundlage übernommen und um Android-Texte ergänzt. Der Build übersetzt fest eingebaute Oberflächentexte, Beschriftungen, Dialoge und Sicherheitsabfragen, nicht die angezeigten Nutzerdaten. Konten-, Kategorien- und Empfängernamen, Notizen, API-Felder, Bestätigungswörter und Finanzdaten bleiben unverändert. Titel und Untertitel des app-eigenen Fingerabdruckdialogs folgen der Auswahl; Android-Systemdialoge, vom Server gelieferte Fehler und einzelne seltene technische bzw. Diagnosetexte können noch in der ursprünglichen Sprache erscheinen. Betragseingabe und Speicherformate bleiben unverändert. Siehe [zweisprachige Release Notes](docs/releases/v0.2.7.md).

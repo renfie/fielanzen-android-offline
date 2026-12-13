@@ -37,6 +37,7 @@ import {createRecurringPendingWrite,validateServerRecurringDraft} from './server
 import type {ServerRecurringRule,ServerRecurringDraft,ServerRecurringMode,ServerRecurringFrequency} from './server-recurring.js';
 import {readBookingList,saveBookingList,bookingListSettingsHtml,sortTransactionRows} from './booking-list-preferences.js';
 import {appLock} from './app-lock.js';
+import {applyLanguage,saveLanguage,languageSettingsHtml,uiEnglish} from './i18n.js';
 import {LOCK_TIMEOUT_OPTIONS,normalizeLockTimeout,backgroundExpired,type BackgroundStamp} from './app-lock-timeout.js';
 import {bookingCardHtml} from './booking-card-ui.js';
 import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,type MasterDataResource} from './server-master-data.js';
@@ -47,7 +48,10 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.6';
+export const APP_VERSION='0.2.7';
+applyLanguage();
+const loadingText=document.querySelector<HTMLElement>('#app .loading');
+if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
 document.documentElement.classList.toggle('native-android',runningNatively());
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let storage: Awaited<ReturnType<typeof openStorage>>;
@@ -320,7 +324,7 @@ function esc(s: unknown): string {
 }
 const txt = (id: string): string => (document.getElementById(id) as HTMLInputElement | HTMLSelectElement)?.value ?? '';
 const option = (id: number, name: string, selected?: number | null) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${esc(name)}</option>`;
-const friendlyDate = (iso: string): string => new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE');
+const friendlyDate = (iso: string): string => new Date(`${iso}T12:00:00`).toLocaleDateString(uiEnglish()?'en-GB':'de-DE');
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const moneyInput = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents)/100)},${String(Math.abs(cents)%100).padStart(2, '0')}`;
 const defaultAccountId=():number=>state.accounts.find(a=>a.id===state.settings.defaultAccountId)?.id ?? state.accounts[0]?.id ?? 0;
@@ -493,7 +497,7 @@ function updateBookingResults(): void {
 }
 function previousMonth(ym:string):string {return monthOffset(ym,-1);}
 function monthName(ym:string):string{
-  return new Date(`${ym}-15T12:00:00`).toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  return new Date(`${ym}-15T12:00:00`).toLocaleDateString(uiEnglish()?'en-GB':'de-DE',{month:'long',year:'numeric'});
 }
 function reportMonthHtml(ym:string):string {
   const all=state.bookings.filter(b=>b.date.startsWith(ym)&&(reportAccountFilter==='all'||b.accountId===Number(reportAccountFilter)||(b.type==='transfer'&&b.otherAccountId===Number(reportAccountFilter))));
@@ -929,6 +933,7 @@ function settingsHtml(): string {
       <div id="payee-management" ${payeesOpen?'':'hidden'}><label class="field">Empfänger suchen<input id="payee-search" type="search" value="${esc(payeeQuery)}" placeholder="Name oder ursprüngliche ID suchen" autocomplete="off"></label>
       <div id="payee-results">${payeeResultsHtml()}</div></div></section>
     ${bookingListSettingsHtml(readBookingList())}
+    ${languageSettingsHtml()}
     ${appLockSettingsHtml()}
     ${licenseSettingsHtml()}
     ${themeSettingsHtml(state.settings.theme)}
@@ -1711,7 +1716,7 @@ async function unlockApp():Promise<void>{
   if(appUnlockInProgress||backgroundStamp!==null)return;
   appUnlockInProgress=true;appLockError='';renderLocked();
   try{
-    const result=await appLock().authenticate();
+    const result=await appLock().authenticate({language:uiEnglish()?'en':'de'});
     if(!result.authenticated)throw new Error('Entsperrung nicht bestätigt.');
     appUnlocked=true;
   }catch(e){appLockError=e instanceof Error?e.message:'Entsperrung abgebrochen.';}
@@ -1727,7 +1732,7 @@ async function toggleAppLock(enabled:boolean):Promise<void>{
   appUnlockInProgress=true;
   try{
     // Android native prompt must authenticate BEFORE changing the native preference.
-    const status=await appLock().setEnabled({enabled});
+    const status=await appLock().setEnabled({enabled,language:uiEnglish()?'en':'de'});
     appLockEnabled=status.enabled;screenshotsAllowed=status.screenshotsAllowed;
     appLockTimeoutSeconds=normalizeLockTimeout(status.timeoutSeconds);
     appUnlocked=true;appLockError='';render();
@@ -1742,7 +1747,7 @@ function render(): void {
     <div class="mode-banner ${serverMode?'mode-server':'mode-local'}" role="status" aria-live="polite">
       <span><strong>${serverMode?'AKTIV: DASHBOARD-SERVER':'AKTIV: LOKAL'}</strong><small>${serverMode?` · ${esc(remote.server)} · Buchungen nur auf dem Server`:' · Buchungen nur auf diesem Gerät'}</small></span>
     </div>
-    <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote,state.settings.theme)+appLockSettingsHtml()+licenseSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
+    <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote,state.settings.theme)+appLockSettingsHtml()+languageSettingsHtml()+licenseSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
   accounts:state.accounts.map(a=>({id:a.id,name:a.name,currency:'EUR'})),
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
@@ -2473,6 +2478,14 @@ document.addEventListener('change',e=>{
     remote.expandedBookingId=null;
     expandedBookingId=null;
     render();return;
+  }
+  if(target.id==='preferred-language'){
+    // Rebuild all module-level labels on the next start. No finance data is changed.
+    // Avoid discarding a currently pending server request or open form.
+    if(serverWriteBusy||document.querySelector('dialog[open]')){render();return;}
+    try{saveLanguage(target.value);window.location.reload();}
+    catch(e){message=e instanceof Error?e.message:String(e);render();}
+    return;
   }
   if(target.id==='app-lock-timeout'){
     if(!appLockEnabled||backgroundStamp!==null)return;

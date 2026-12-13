@@ -2,6 +2,13 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.7 (13 December 2026) – German / English interface
+- Language choice under More → Settings → Language: system default, Deutsch or English. Device-level preference for local and server mode.
+- Reuse the dashboard translation catalog as a baseline, extended with Android-specific menus, forms, settings, security and backup dialogs.
+- Static build localization instead of translating user data. Account/category/payee names, notes, API fields and confirmation keywords remain unchanged.
+- App-owned biometric prompt text follows the language; system, server and some technical messages may retain their original language. The app reloads when switching.
+- No dashboard or database changes. Regular version 0.2.7, versionCode 20700; [release notes](docs/releases/v0.2.7.md).
+
 ## 0.2.6 (13 December 2026) – App lock grace period and retained forms
 - Configurable background lock delay: immediate, 30 seconds, 1, 2, 5, 10 or 15 minutes; default 2 minutes, native private preference shared by both modes.
 - Finance UI covered in the background; no new fingerprint within the grace period. Authentication after expiry or manual lock.

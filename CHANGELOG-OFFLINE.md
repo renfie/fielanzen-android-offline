@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.7 (13.12.2026) – Deutsch-/Englisch-Oberfläche
+- Sprachauswahl unter Mehr → Einstellungen → Sprache: Systemeinstellung, Deutsch oder English. Geräteweit gespeichert, lokal und im Servermodus nutzbar.
+- Bestehenden Übersetzungskatalog des Finanzdashboards als Grundlage übernommen und um Android-spezifische Menüs, Buchungsformulare, Einstellungen, Sicherheits- und Sicherungsdialoge ergänzt.
+- Statische Übersetzung im Build statt nachträglicher Übersetzung von Nutzerdaten. Kontonamen, Kategorien, Empfänger, Notizen, API-Felder und Bestätigungswörter bleiben unverändert.
+- Fingerabdruckdialog (app-eigene Texte) berücksichtigt die Sprache; System-, Server- und einzelne technische Meldungen können weiterhin in ihrer ursprünglichen Sprache erscheinen. App lädt beim Wechsel neu.
+- Keine Dashboard- oder Datenbankänderung. Reguläre Version 0.2.7, versionCode 20700; [Release Notes](docs/releases/v0.2.7.md).
+
 ## 0.2.6 (13.12.2026) – App-Sperrzeit und Buchungsentwürfe
 - Einstellbare Sperrzeit außerhalb der App: sofort, 30 Sekunden, 1, 2, 5, 10 oder 15 Minuten; Standard 2 Minuten, native private Einstellung für beide Datenquellen.
 - Finanzansicht im Hintergrund verdeckt; Rückkehr vor Ablauf ohne erneuten Fingerabdruck. Nach Ablauf oder „Jetzt sperren“ ist Android-Authentifizierung nötig.
