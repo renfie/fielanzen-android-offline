@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.6 (13.12.2026) – App-Sperrzeit und Buchungsentwürfe
+- Einstellbare Sperrzeit außerhalb der App: sofort, 30 Sekunden, 1, 2, 5, 10 oder 15 Minuten; Standard 2 Minuten, native private Einstellung für beide Datenquellen.
+- Finanzansicht im Hintergrund verdeckt; Rückkehr vor Ablauf ohne erneuten Fingerabdruck. Nach Ablauf oder „Jetzt sperren“ ist Android-Authentifizierung nötig.
+- Offene Formulare bleiben im Arbeitsspeicher erhalten, auch nach Entsperrung. Keine automatische Speicherung oder Übertragung von Entwürfen; bei Prozessende können Eingaben verloren gehen.
+- Kein konkurrierendes automatisches Aktualisieren während eines offenen Dialogs. Keine Änderungen an Dashboard, API, SQLite-Schema oder Sicherungsformat.
+- Reguläre Version 0.2.6, versionCode 20600; [Release Notes](docs/releases/v0.2.6.md).
+
 ## 0.2.5 (13.12.2026) – Konten, Kategorien und Empfänger auf dem Server anlegen
 - Unter **Mehr → Einstellungen** lassen sich im Dashboard-Servermodus Konten, Kategorien inklusive Unterkategorien und Empfänger unabhängig von einer Buchung neu anlegen.
 - Kontoanlage für Administratoren, Kategorien-/Empfängeranlage für schreibberechtigte Admins und Editoren. Die neue Capability `master_data_write` verhindert Schreibversuche auf ältere Server.
