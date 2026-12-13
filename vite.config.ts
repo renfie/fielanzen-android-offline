@@ -5,4 +5,5 @@
 // See LICENSE for the complete license text.
 
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { target: 'es2022' } });
+import {androidUiLanguagePlugin} from './scripts/i18n-transform.mjs';
+export default defineConfig({ base: './', plugins:[androidUiLanguagePlugin()], build: { target: 'es2022' } });
