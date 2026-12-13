@@ -34,9 +34,8 @@ test('native private preference, shared settings and non-destructive privacy mod
  assert.match(main,/App\.addListener\('pause',\(\)=>backgroundApp\(\)\)/);
  assert.match(main,/App\.addListener\('resume',\(\)=>foregroundApp\(\)\)/);
 });
-test('regular 0.2.6 release docs and workflow coverage',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'0.2.6');
- assert.match(read('src/main.ts'),/APP_VERSION='0\.2\.6'/);
+test('historical 0.2.6 release docs and workflow coverage',()=>{
+ // Current release identity is checked in release-version.test.mjs.
  for(const p of ['README.md','README.de.md','CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/0\.2\.6/);
  const notes=read('docs/releases/v0.2.6.md');
  for(const marker of ['## Änderungen (Deutsch)','## Changes (English)','20600','SHA256'])assert.ok(notes.includes(marker));
