@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.5` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.6` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -129,3 +129,7 @@ Die vollständigen [Release Notes für Version 0.2.4](docs/releases/v0.2.4.md) b
 Unter **Mehr → Einstellungen** können jetzt – sofern die serverseitige Capability **`master_data_write`** und die nötigen Rechte vorliegen – **Konten**, **Kategorien** (auch Unterkategorien) und **Empfänger** direkt auf dem Dashboard-Server angelegt werden. Konten starten mit 0 Saldo; ein Ist-Saldo lässt sich anschließend separat abgleichen. Nur Administratoren dürfen Konten anlegen, Kategorien und Empfänger auch berechtigte Editoren.
 
 **Abhängigkeit:** Auf dem produktiven Dashboard muss die neue Mobile-API aus **1.9.62-dev.5** oder neuer mit der genannten Capability installiert sein. Ohne Server-Update bleibt die Android-Anzeige bewusst lesend; ein Android-Release allein installiert keine Serverfunktionen. Neue Schreibaufträge werden nach dem vorhandenen UUID-/Pending-Verfahren abgesichert und verändern nie die lokale SQLite-Datenbank. Siehe die [vollständigen deutschen und englischen Release Notes für v0.2.5](docs/releases/v0.2.5.md).
+
+## Einstellbare App-Sperrzeit und erhaltene Formulare (0.2.6)
+
+Unter **Mehr → Einstellungen → App-Sperre → Automatisch sperren nach** stehen sofort, 30 Sekunden, 1, 2, 5, 10 oder 15 Minuten zur Auswahl (Standard: 2 Minuten). Die geräteinterne Einstellung gilt lokal und im Dashboard-Servermodus. Im Hintergrund wird die Finanzansicht verdeckt. Bei kurzer Rückkehr ist kein weiterer Fingerabdruck nötig; nach Ablauf oder „Jetzt sperren“ ist die Android-Entsperrung erforderlich. Offene Buchungsformulare behalten auch nach erneuter Entsperrung ihre Eingaben, solange dieselbe WebView läuft. Entwürfe werden nicht gespeichert oder an den Server geschickt. Beim vollständigen Neustart ist eine Entsperrung nötig; beendet Android den Prozess, können ungespeicherte Eingaben verloren gehen. Siehe [zweisprachige Release Notes](docs/releases/v0.2.6.md).
