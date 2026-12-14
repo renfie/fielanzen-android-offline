@@ -40,7 +40,7 @@ import {appLock} from './app-lock.js';
 import {applyLanguage,saveLanguage,languageSettingsHtml,uiEnglish} from './i18n.js';
 import {lockTimeoutOptions,normalizeLockTimeout,backgroundExpired,type BackgroundStamp} from './app-lock-timeout.js';
 import {bookingCardHtml} from './booking-card-ui.js';
-import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,type MasterDataResource} from './server-master-data.js';
+import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDefinitive,canEditMasterData,createMasterDataMutation,isMasterDataItemPath,type MasterDataResource} from './server-master-data.js';
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
 import {renderHistory,localHistoryReport,historyBounds,type HistoryFilter} from './history-view.js';
 import {monthFromIndex,monthIndex} from './monthly-api.js';
@@ -48,7 +48,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.8';
+export const APP_VERSION='0.2.9';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1048,6 +1048,7 @@ async function loadMonthlyFor(which:'home'|'history'):Promise<void>{
 async function loadRemoteServer(preservePages=false):Promise<void>{
   if(!serverMode||serverLoadBusy)return;
   serverLoadBusy=true;
+  remote.masterDataEditSupported=false;
   remote.loading=true;remote.error='';render();
   try{
     const secure=secureSession();
@@ -1056,14 +1057,14 @@ async function loadRemoteServer(preservePages=false):Promise<void>{
     if(!(await client.capabilities()))throw new Error('Dashboard-Mobile-API v1 ist nicht bestätigt.');
     const session=await client.session();
     remote.session=session; // Authenticated; a faulty booking row must not masquerade as bad credentials.
-    const masterDataSupported=await client.masterDataSupported().catch(()=>false);
+    const [masterDataSupported,masterDataEditSupported]=await Promise.all([client.masterDataSupported().catch(()=>false),client.masterDataEditSupported().catch(()=>false)]);
     const [accounts,categories,payees,first,monthlySupported,reconciliationSupported,currencies]=await Promise.all([
       client.accounts(),client.categories(),client.payees(),client.bookings(),
       client.monthlyReportsSupported().catch(()=>false),client.reconciliationSupported().catch(()=>false),
       masterDataSupported?client.currencies():Promise.resolve([])
     ]);
     const pending=parsePending((await secure.getPending()).json);
-    remote={...remote,session,accounts,categories,payees,currencies,masterDataSupported,bookings:first.items,nextBefore:first.nextBefore,pending,error:'',loading:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,expandedBookingId:null,
+    remote={...remote,session,accounts,categories,payees,currencies,masterDataSupported,masterDataEditSupported,bookings:first.items,nextBefore:first.nextBefore,pending,error:'',loading:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,expandedBookingId:null,
       monthlySupported,reconciliationSupported,homeMonthly:null,historyMonthly:null,homeMonthlyError:'',historyMonthlyError:''};
     if(!accounts.some(a=>a.currency===remote.reportCurrencyFilter))
       remote.reportCurrencyFilter=accounts[0]?.currency??'EUR';
@@ -1280,6 +1281,60 @@ function serverMasterDataDialog(resource:MasterDataResource):void{
   });
   dlg.showModal();
   dlg.querySelector<HTMLInputElement>('#master-title')?.focus();
+}
+
+/** Server-only editor. The web dashboard edits titles, not historical balances or hierarchy. */
+function serverMasterMutation(resource:MasterDataResource,id:number,remove=false):void{
+  const row=remote[resource].find(item=>item.id===id);
+  const en=uiEnglish();
+  const t=(de:string,eng:string)=>en?eng:de;
+  const available=()=>serverMode&&view==='settings'&&!serverLoadBusy&&!serverWriteBusy&&
+    canEditMasterData(resource,remote.masterDataEditSupported,remote.session,remote.loading||!!remote.pending,row?.revision);
+  if(!row||!row.revision||!available()){
+    remote.error=t('Bearbeiten oder Löschen ist nicht freigegeben. Bitte Serverdaten und Rechte prüfen.','Editing or deleting is not available. Check server data and permissions.');render();return;
+  }
+  const revision=row.revision;
+  const label=resource==='accounts'?t('Konto','Account'):resource==='categories'?t('Kategorie','Category'):t('Empfänger','Payee');
+  const dlg=document.createElement('dialog');
+  const heading=remove?t(label+' löschen','Delete '+label):t(label+' bearbeiten','Edit '+label);
+  const notice=remove?t('Nur unbenutzte Stammdaten dürfen gelöscht werden. Der Server prüft auch Buchungen, Regeln und Unterkategorien. Es werden keine Buchungen gelöscht.','Only unused master data may be deleted. The server checks transactions, rules and child categories. No transactions are deleted.'):
+    t('Nur der Name wird geändert. Währung, Salden, Zuordnungen und Kategoriehierarchien bleiben unverändert.','Only the name changes. Currency, balances, references and category hierarchies stay unchanged.');
+  dlg.innerHTML='<div class="modal-head"><h2>'+esc(heading)+'</h2><button type="button" class="btn text close-modal" aria-label="'+esc(t('Schließen','Close'))+'">✕</button></div>'+
+    '<form class="modal-body" novalidate><div id="dialog-error" role="alert"></div><p class="muted small">'+esc(notice)+'</p>'+
+    '<p class="muted small">'+esc(remote.server)+'</p>'+
+    (remove?'<p><strong>'+esc(row.name)+'</strong></p>':'<label class="field">'+esc(t('Name','Name'))+'<input id="master-edit-title" required maxlength="'+(resource==='payees'?120:100)+'" value="'+esc(row.name)+'"></label>')+
+    '<div class="modal-actions"><button type="button" class="btn secondary close-modal">'+esc(t('Abbrechen','Cancel'))+'</button><button type="submit" class="btn '+(remove?'danger':'primary')+'">'+esc(remove?t('Endgültig löschen','Permanently delete'):t('Speichern','Save'))+'</button></div></form>';
+  document.body.appendChild(dlg);
+  const form=dlg.querySelector<HTMLFormElement>('form')!;
+  const submit=dlg.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const errorEl=dlg.querySelector<HTMLElement>('#dialog-error')!;
+  const closers=Array.from(dlg.querySelectorAll<HTMLButtonElement>('.close-modal'));
+  let sending=false;
+  closers.forEach(button=>button.addEventListener('click',()=>{if(!sending)dlg.close();}));
+  dlg.addEventListener('cancel',e=>{if(sending)e.preventDefault();});
+  dlg.addEventListener('close',()=>dlg.remove());
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(sending||!available())return;
+    errorEl.textContent='';
+    try{
+      // The row may have changed while the dialog was open: never silently adopt a new revision.
+      if(remote[resource].find(item=>item.id===id)?.revision!==revision)
+        throw new Error(t('Datensatz wurde geändert. Bitte Dialog schließen und neu öffnen.','Record changed. Close and reopen this dialog.'));
+      const title=dlg.querySelector<HTMLInputElement>('#master-edit-title')?.value;
+      if(!remove&&title?.trim()===row.name){dlg.close();return;}
+      if(remove&&!window.confirm(t('„'+row.name+'“ wirklich endgültig löschen? Es werden keine Finanzbuchungen gelöscht.','Permanently delete “'+row.name+'”? No transactions will be deleted.')))return;
+      const request=createMasterDataMutation(remote.server,resource,remove?'DELETE':'PUT',id,revision,title);
+      sending=true;submit.disabled=true;closers.forEach(b=>b.disabled=true);
+      await issueServerWrite(request);
+      dlg.close();
+    }catch(error){
+      errorEl.className='error';errorEl.textContent=error instanceof Error?error.message:String(error);
+      if(remote.pending)errorEl.textContent+=' '+t('Offenen Auftrag zuerst klären; nicht erneut mit neuer UUID senden.','Resolve the pending operation first; do not send a new UUID.');
+      sending=false;submit.disabled=!!remote.pending;closers.forEach(b=>b.disabled=false);
+    }
+  });
+  dlg.showModal();
+  if(!remove)dlg.querySelector<HTMLInputElement>('#master-edit-title')?.focus();
 }
 
 function serverCreateDialog(booking?:RemoteBooking):void{
@@ -1533,6 +1588,11 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
   if(!serverMode||serverWriteBusy)throw new Error('Server-Schreiboperation nicht möglich.');
   if(!remote.session?.canWrite)throw new Error('Dashboard verweigert Schreibzugriff; bestehende Benutzerrechte werden respektiert.');
   if(remote.pending && (!repeat||remote.pending.idempotencyKey!==request.idempotencyKey))throw new Error('Ein früherer Schreibvorgang muss zuerst geklärt werden.');
+  if(isMasterDataItemPath(request.path)){
+    const resource=request.path.split('/')[4] as MasterDataResource;
+    if(!canEditMasterData(resource,remote.masterDataEditSupported,remote.session,remote.loading||serverLoadBusy,request.ifMatch))
+      throw new Error('Stammdatenänderung ist nicht freigegeben.');
+  }
   serverWriteBusy=true;
   const secure=secureSession();
   try{
@@ -1541,8 +1601,8 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
     await (await connectedServerClient()).write(request);
     await secure.clearPending();remote.pending=null;
     const recurringWrite=request.path.startsWith('/api/mobile/v1/recurring');
-    const masterWrite=/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.exec(request.path);
-    message=masterWrite?'Neuer Server-Stammdatensatz bestätigt. Konten, Kategorien und Empfänger werden aktualisiert.':
+    const masterWrite=/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||isMasterDataItemPath(request.path);
+    message=masterWrite?(uiEnglish()?'Server master data updated.':'Server-Stammdaten aktualisiert.'):
       recurringWrite?'Serverregel bestätigt. Die Serveransichten werden aktualisiert.':
       'Serverbuchung bestätigt. Konten und Buchungen werden neu geladen.';
     await loadRemoteServer();
@@ -1550,7 +1610,7 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
   }catch(error){
     // For the NEW master-data endpoints, only an explicit HTTP rejection is
     // definitive. Network/timeout/5xx outcomes remain encrypted and blocked.
-    if(/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)&&
+    if((/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||(!repeat&&isMasterDataItemPath(request.path)))&&
        error instanceof DashboardApiError&&masterDataErrorStatusIsDefinitive(error.status)){
       try{await secure.clearPending();remote.pending=null;}
       catch{/* keep the original intent on disk if clearing fails */ }
@@ -1743,6 +1803,7 @@ function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
   if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
   applyTheme();
+  const openMasterSections=serverMode&&view==='settings'?Array.from(app.querySelectorAll<HTMLDetailsElement>('details[data-master-section][open]')).map(d=>d.dataset.masterSection):[];
   app.innerHTML = `<header class="top"><span class="logo" aria-hidden="true"><img class="wolf-logo" src="./sea-wolves-logo.webp" alt=""/><span class="logo-fallback">F</span></span><div><div class="brand">FieLanzen <span style="font-weight:500">Offline</span></div><div class="subbrand">Eigenständige Finanzverwaltung</div></div><span class="top-pill">${serverMode?'SERVER':'LOKAL'}</span></header>
     <div class="mode-banner ${serverMode?'mode-server':'mode-local'}" role="status" aria-live="polite">
       <span><strong>${serverMode?'AKTIV: DASHBOARD-SERVER':'AKTIV: LOKAL'}</strong><small>${serverMode?` · ${esc(remote.server)} · Buchungen nur auf dem Server`:' · Buchungen nur auf diesem Gerät'}</small></span>
@@ -1752,6 +1813,7 @@ function render(): void {
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
+  app.querySelectorAll<HTMLDetailsElement>('details[data-master-section]').forEach(d=>{if(openMasterSections.includes(d.dataset.masterSection))d.open=true;});
   const logo = document.querySelector<HTMLImageElement>('.wolf-logo');
   if (logo) {
     const fallback = () => { logo.hidden = true; };
@@ -2105,12 +2167,19 @@ async function click(action: string, id?: number): Promise<void> {
       'server-recurring-reload','server-recurring-add','server-recurring-edit','server-recurring-save-mode',
       'server-recurring-post','server-recurring-delete',
       'server-switch-local','server-save-default','server-forget-token','server-retry-pending','server-discard-pending',
-      'server-reconcile-account','server-add-account','server-add-category','server-add-payee']);
+      'server-reconcile-account','server-add-account','server-add-category','server-add-payee',
+      'server-edit-account','server-delete-account','server-edit-category','server-delete-category','server-edit-payee','server-delete-payee']);
     if(!allowed.has(action)){remote.error='Lokale Funktionen sind im Servermodus gesperrt. Zuerst zu Lokal wechseln.';render();return;}
     switch(action){
       case 'server-add-account':serverMasterDataDialog('accounts');return;
       case 'server-add-category':serverMasterDataDialog('categories');return;
       case 'server-add-payee':serverMasterDataDialog('payees');return;
+      case 'server-edit-account':serverMasterMutation('accounts',Number(id));return;
+      case 'server-delete-account':serverMasterMutation('accounts',Number(id),true);return;
+      case 'server-edit-category':serverMasterMutation('categories',Number(id));return;
+      case 'server-delete-category':serverMasterMutation('categories',Number(id),true);return;
+      case 'server-edit-payee':serverMasterMutation('payees',Number(id));return;
+      case 'server-delete-payee':serverMasterMutation('payees',Number(id),true);return;
       case 'server-save-default':{
         const chosen=Number(document.querySelector<HTMLSelectElement>('#srv-default-account')?.value||0);
         if(chosen&&!remote.accounts.some(a=>a.id===chosen&&a.active)){remote.error='Bitte ein aktives Serverkonto auswählen.';render();return;}
@@ -2215,7 +2284,7 @@ async function click(action: string, id?: number): Promise<void> {
       }
       case 'server-discard-pending':{
         if(!remote.pending)return;
-        if(!window.confirm('Bitte zuvor im Dashboard prüfen, ob die Buchung bereits ausgeführt wurde. Offenen Schreibauftrag erst danach verwerfen?'))return;
+        if(!window.confirm('Bitte zuvor im Dashboard prüfen, ob der Auftrag bereits ausgeführt wurde. Offenen Schreibauftrag erst danach verwerfen?'))return;
         await secureSession().clearPending();remote.pending=null;remote.error='Offener Auftrag manuell freigegeben. Bitte Serverdaten aktualisieren.';render();return;
       }
       case 'server-switch-local':{

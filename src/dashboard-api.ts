@@ -13,7 +13,7 @@ import {runningNatively} from './file-export.js';
 import {mtlsHttp,useMtlsFor} from './mtls-http.js';
 import {isClientCertificateChallenge} from './dashboard-connection.js';
 import {DashboardApiError,parseAccounts,parseCategories,parseCurrencies,parsePayees,parseBookings,parseSession,parseCapabilities} from './dashboard-protocol.js';
-import {masterDataCapability} from './server-master-data.js';
+import {masterDataCapability,masterDataEditCapability,isMasterDataItemPath} from './server-master-data.js';
 import {recurringCapability,parseServerRecurringRules} from './server-recurring.js';
 import {reconciliationCapability} from './server-reconciliation.js';
 import {mobileWriteBody,mobileErrorDetail} from './server-write-payload.js';
@@ -63,7 +63,8 @@ export async function apiCall(base:string,path:string,method:'GET'|'POST'|'PUT'|
   }catch{throw new DashboardApiError(0,'network','Netzwerk-/TLS-Fehler: Serverantwort unklar. Bei Client-Zertifikatspflicht unter Datenquelle ein Android-Zertifikat auswählen. Schreibvorgang nicht mit neuer ID wiederholen.');}
   if(isClientCertificateChallenge(result.status,result.data))throw new DashboardApiError(result.status,'client_certificate_required','Der HTTPS-Proxy verlangt ein Client-Zertifikat. Bitte im Android-System freigeben.');
   if(result.status===401||result.status===403)throw new DashboardApiError(result.status,'denied','Zugriff verweigert oder API-Schlüssel widerrufen. Keine Daten geändert.');
-  if(result.status===409||result.status===412)throw new DashboardApiError(result.status,'conflict','Versions-/Buchungskonflikt. Serverdaten neu laden; keine automatische Überschreibung.');
+  if(result.status===409||result.status===412)throw new DashboardApiError(result.status,'conflict',
+    (isMasterDataItemPath(path)?mobileErrorDetail(result.data):null)??'Versions-/Buchungskonflikt. Serverdaten neu laden; keine automatische Überschreibung.');
   if(result.status===428)throw new DashboardApiError(result.status,'precondition','Änderung ohne gültige Revision abgewiesen.');
   if(result.status<200||result.status>=300){
     const detail=mobileErrorDetail(result.data);
@@ -91,6 +92,7 @@ export class DashboardClient {
   payees():Promise<RemotePayee[]>{return apiCall(this.base,API+'/payees','GET',this.token).then(parsePayees);}
   currencies(){return apiCall(this.base,API+'/currencies','GET',this.token).then(parseCurrencies);}
   masterDataSupported():Promise<boolean>{return apiCall(this.base,API+'/capabilities').then(masterDataCapability);}
+  masterDataEditSupported():Promise<boolean>{return apiCall(this.base,API+'/capabilities').then(masterDataEditCapability);}
   recurringSupported():Promise<boolean>{
     return apiCall(this.base,API+'/capabilities').then(recurringCapability);
   }

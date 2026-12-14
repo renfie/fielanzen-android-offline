@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.8` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+**Current version:** `0.2.9` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -143,3 +143,7 @@ Changing language re-renders the UI without restarting the WebView, reconnecting
 **Upgrade note:** Version 0.2.7 was superseded by 0.2.8 due to a SQLite connection error. If the older version cannot start, force-stop and reopen it or install 0.2.8 over it. Do not uninstall or clear app data. Create an external JSON backup before updating when possible.
 
 [Bilingual 0.2.8 release notes](docs/releases/v0.2.8.md)
+
+## Edit and delete server master data (0.2.9)
+
+Under **More → Settings → Accounts / Categories / Payees**, administrators can rename or delete server accounts and authorized admins/editors can rename or delete server categories and payees. This matches the web dashboard's title-edit behavior. Currency, balances, category structure and existing references are not edited. Deletion requires explicit confirmation and the server must reject referenced records (including recurring rules and child categories); no cascade deletion of transactions. Local management remains independent. Open management sections stay open after refresh. Requires the dashboard's `features.master_data_edit_delete: true` and per-item `revision`; older API versions still work with their existing read/create functions. PUT sends `{"title":"New name"}`, DELETE sends `{}`, both with If-Match and Idempotency-Key. No automatic new UUID after an uncertain outcome. See [bilingual notes](docs/releases/v0.2.9.md).

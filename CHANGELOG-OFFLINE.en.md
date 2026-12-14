@@ -2,6 +2,13 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.9 (14 December 2026) – Edit and delete server master data
+- Rename and explicitly confirm deletion of accounts, categories and payees under More → Settings. Accounts: admins only; categories/payees: admins and editors.
+- Rename only, as on the dashboard. Currency, balances and hierarchies are preserved. Server must protect referenced records; no transaction cascade deletion.
+- Separate master_data_edit_delete capability and item revision, If-Match and encrypted UUID pending requests. Older servers retain existing features.
+- Management sections remain open after refresh; German and English dialogs.
+- Dashboard, local financial data and backup format unchanged. Version 0.2.9, versionCode 20900; [release notes](docs/releases/v0.2.9.md).
+
 ## 0.2.8 (13 December 2026) – German / English interface and reliable language switching
 - Language choice under **More → Settings → Language**: system default, Deutsch or English. Device-level preference for both modes, including offline use.
 - Reuse the dashboard translation catalog read-only and extend it for Android menus, transaction forms, reports, settings, security and backup dialogs.

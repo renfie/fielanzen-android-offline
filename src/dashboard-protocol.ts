@@ -8,10 +8,10 @@
 export type RemoteKind='expense'|'income'|'transfer';
 export type HttpMethod='GET'|'POST'|'PUT'|'DELETE';
 export interface DashboardSession {financeMode:string;access:string;canWrite:boolean;role:string;}
-export interface RemoteAccount {id:number;name:string;currency:string;symbol:string;decimals:number;balanceMinor:number;projectedBalanceMinor:number;active:boolean;includedInTotal:boolean;}
-export interface RemoteCategory {id:number;name:string;kind:'income'|'expense';parentId?:number|null;}
+export interface RemoteAccount {id:number;name:string;revision?:string;currency:string;symbol:string;decimals:number;balanceMinor:number;projectedBalanceMinor:number;active:boolean;includedInTotal:boolean;}
+export interface RemoteCategory {id:number;name:string;revision?:string;kind:'income'|'expense';parentId?:number|null;}
 export interface RemoteCurrency {code:string;symbol:string;decimals:number;}
-export interface RemotePayee {id:number;name:string;}
+export interface RemotePayee {id:number;name:string;revision?:string;}
 export interface RemoteBooking {id:number;revision:string;kind:RemoteKind;date:string;accountId:number;toAccountId:number|null;categoryId:number;amountMinor:number;payeeTitle:string;note:string;isRecurring?:boolean;isRuleMatched?:boolean;}
 export interface RemotePage {items:RemoteBooking[];nextBefore:string|null;}
 export interface RemoteDraft {kind:RemoteKind;date:string;account_id:number;to_account_id?:number;category_id:number;amount_minor:number;payee_title:string;note:string;}
@@ -33,9 +33,19 @@ function rows(value:unknown,prop:string):unknown[]{
   }
   throw new Error(`Dashboard-Antwort enthält keine ${prop}-Liste.`);
 }
+/** Older API versions omit revision. Such rows remain readable, but not editable. */
+export function masterRevision(value:unknown):string|undefined{
+  if(typeof value!=='string'&&typeof value!=='number')return undefined;
+  if(typeof value==='number'&&!Number.isSafeInteger(value))return undefined;
+  const revision=String(value);
+  return /^[\x21-\x7e]{1,150}$/.test(revision)?revision:undefined;
+}
+function optionalMasterRevision(value:unknown):{revision?:string}{
+  const revision=masterRevision(value);return revision===undefined?{}:{revision};
+}
 function account(raw:unknown):RemoteAccount {
   if(!obj(raw))throw new Error('Ungültiges Serverkonto.');
-  return {id:pos(raw.id,'Konto-ID'),name:label(raw.name,'Kontonamen'),currency:label(raw.currency??'EUR','Währung'),symbol:label(raw.symbol??'€','Währungssymbol'),
+  return {...optionalMasterRevision(raw.revision),id:pos(raw.id,'Konto-ID'),name:label(raw.name,'Kontonamen'),currency:label(raw.currency??'EUR','Währung'),symbol:label(raw.symbol??'€','Währungssymbol'),
     decimals:nonnegative(raw.decimals??2,'Nachkommastellen'),balanceMinor:int(raw.balance_minor),projectedBalanceMinor:int(raw.projected_balance_minor??raw.balance_minor),
     active:raw.active!==false&&raw.active!==0,includedInTotal:raw.included_in_total!==false&&raw.included_in_total!==0};
 }
@@ -48,7 +58,7 @@ export function parseAccounts(input:unknown):RemoteAccount[]{
 export function parseCategories(input:unknown):RemoteCategory[]{return rows(input,'categories').map(r=>{
   if(!obj(r))throw new Error('Ungültige Serverkategorie.');
   if(r.kind!=='income'&&r.kind!=='expense')throw new Error('Unbekannte Kategorieart vom Server.');
-  return{id:pos(r.id,'Kategorie-ID'),name:label(r.name,'Kategorienamen'),kind:r.kind,
+  return{...optionalMasterRevision(r.revision),id:pos(r.id,'Kategorie-ID'),name:label(r.name,'Kategorienamen'),kind:r.kind,
     parentId:r.parent_id==null?null:pos(r.parent_id,'Oberkategorie-ID')};
 });}
 export function parseCurrencies(input:unknown):RemoteCurrency[]{
@@ -66,7 +76,7 @@ export function parseCurrencies(input:unknown):RemoteCurrency[]{
   return result;
 }
 export function parsePayees(input:unknown):RemotePayee[]{return rows(input,'payees').map(r=>{
-  if(!obj(r))throw new Error('Ungültiger Serverempfänger.');return{id:pos(r.id,'Empfänger-ID'),name:label(r.name,'Empfängernamen')};
+  if(!obj(r))throw new Error('Ungültiger Serverempfänger.');return{...optionalMasterRevision(r.revision),id:pos(r.id,'Empfänger-ID'),name:label(r.name,'Empfängernamen')};
 });}
 /** Read-only amounts from the API can be signed (e.g. an expense as -2599).
  * Outgoing writes remain POSITIVE integer minor units and are validated separately.
@@ -144,7 +154,7 @@ export function parsePending(input:string):PendingWrite|null{
   if(!input)return null;
   let p:unknown;try{p=JSON.parse(input);}catch{throw new Error('Gespeicherte Serveroperation ist beschädigt.');}
   if(!obj(p)||!['POST','PUT','DELETE'].includes(String(p.method))||typeof p.server!=='string'||typeof p.path!=='string'||
-    !/^\/api\/mobile\/v1\/(?:bookings(?:\/\d+)?|recurring(?:\/\d+(?:\/(?:mode|post))?)?|accounts\/[1-9]\d*\/reconcile|accounts|categories|payees)$/.test(p.path)||typeof p.idempotencyKey!=='string'||
+    !/^\/api\/mobile\/v1\/(?:bookings(?:\/\d+)?|recurring(?:\/\d+(?:\/(?:mode|post))?)?|accounts\/[1-9]\d*\/reconcile|(?:accounts|categories|payees)(?:\/[1-9]\d*)?)$/.test(p.path)||typeof p.idempotencyKey!=='string'||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.idempotencyKey))
     throw new Error('Gespeicherte Serveroperation hat ein ungültiges Format.');
   if(/^\/api\/mobile\/v1\/accounts\/[1-9]\d*\/reconcile$/.test(p.path)){
@@ -152,6 +162,16 @@ export function parsePending(input:string):PendingWrite|null{
       !Number.isSafeInteger(p.data.expected_balance_minor)||typeof p.data.note!=='string'||
       p.data.note.length>500||Object.keys(p.data).sort().join(',')!=='actual_balance_minor,expected_balance_minor,note')
       throw new Error('Gespeicherter Saldoabgleich ist beschädigt.');
+  }
+  const master=p.path.match(/^\/api\/mobile\/v1\/(accounts|categories|payees)\/([1-9]\d*)$/);
+  if(master){
+    const limit=master[1]==='payees'?120:100;
+    if(!Number.isSafeInteger(Number(master[2]))||!masterRevision(p.ifMatch)||typeof p.ifMatch!=='string'||
+       (p.method!=='PUT'&&p.method!=='DELETE')||!obj(p.data)||
+       (p.method==='DELETE'?Object.keys(p.data).length!==0:
+        Object.keys(p.data).join(',')!=='title'||typeof p.data.title!=='string'||
+        p.data.title!==p.data.title.trim()||!p.data.title||p.data.title.length>limit||/[\x00-\x1f\x7f]/.test(p.data.title)))
+      throw new Error('Gespeicherte Stammdatenänderung ist beschädigt.');
   }
   return p as unknown as PendingWrite;
 }

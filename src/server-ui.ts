@@ -13,11 +13,13 @@ import {renderHomeComparison,calendarMonth,type HomeComparisonFilter} from './ho
 import type {MonthlyReport} from './monthly-api.js';
 import {renderHistory,type HistoryFilter} from './history-view.js';
 import {canReconcile,isReconciliationPending} from './server-reconciliation.js';
+import {canEditMasterData,type MasterDataResource} from './server-master-data.js';
+import {uiEnglish} from './i18n.js';
 import type {ServerRecurringRule} from './server-recurring.js';
 export type ServerPeriod='7'|'30'|'90'|'180'|'all';
 export interface ServerViewData {
   server:string;session:DashboardSession|null;accounts:RemoteAccount[];categories:RemoteCategory[];
-  payees:RemotePayee[];currencies:RemoteCurrency[];masterDataSupported:boolean;bookings:RemoteBooking[];nextBefore:string|null;error:string;loading:boolean;
+  payees:RemotePayee[];currencies:RemoteCurrency[];masterDataSupported:boolean;masterDataEditSupported:boolean;bookings:RemoteBooking[];nextBefore:string|null;error:string;loading:boolean;
   pending:PendingWrite|null;reconciliationSupported:boolean;visibleCount:number;homeVisibleCount:number;searchHome:string;searchBookings:string;
   expandedBookingId:number|null;balancesOpen:boolean;filtersOpen:boolean;
   period:ServerPeriod;periodExplicit:boolean;kindFilter:'all'|RemoteBooking['kind'];
@@ -35,7 +37,7 @@ const currentMonth=():string=>{
   return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 };
 export const emptyServerData=():ServerViewData=>({
-  server:'',session:null,accounts:[],categories:[],payees:[],currencies:[],masterDataSupported:false,bookings:[],nextBefore:null,
+  server:'',session:null,accounts:[],categories:[],payees:[],currencies:[],masterDataSupported:false,masterDataEditSupported:false,bookings:[],nextBefore:null,
   error:'',loading:false,pending:null,reconciliationSupported:false,visibleCount:readBookingList().pageSize,homeVisibleCount:readBookingList().pageSize,
   searchHome:'',searchBookings:'',expandedBookingId:null,balancesOpen:false,filtersOpen:false,
   period:'30',periodExplicit:false,kindFilter:'all',accountFilter:'all',categoryFilter:'all',
@@ -416,18 +418,23 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
     (data.session?.canWrite?'Die Anlage erfolgt ausschließlich auf dem Dashboard-Server.': 'Dein API-Schlüssel hat keine Schreibberechtigung.'):
     'Der Dashboard-Server unterstützt die neue Stammdaten-Anlage noch nicht. Bitte zuerst die Mobile-API aktualisieren.';
   const defaultOptions=data.accounts.filter(a=>a.active).map(a=>`<option value="${a.id}" ${localDefault(data.server)===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
+  const masterActions=(resource:MasterDataResource,row:{id:number;revision?:string}):string=>{
+    if(!canEditMasterData(resource,data.masterDataEditSupported,data.session,!!data.pending||data.loading,row.revision))return '';
+    const action=resource==='accounts'?'account':resource==='categories'?'category':'payee';
+    return '<div class="btn-row master-row-actions"><button type="button" class="btn secondary" data-action="server-edit-'+action+'" data-id="'+row.id+'">'+(uiEnglish()?'Edit':'Bearbeiten')+'</button><button type="button" class="btn danger" data-action="server-delete-'+action+'" data-id="'+row.id+'">'+(uiEnglish()?'Delete':'Löschen')+'</button></div>';
+  };
   const accountRows=data.accounts.map(a=>`<div class="settings-line"><div class="setting-details"><strong>${esc(a.name)}</strong>
     <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span></div>
-    <strong>${esc(formatMinor(a.balanceMinor,a))}</strong></div>`).join('');
+    <div class="master-row-end"><strong>${esc(formatMinor(a.balanceMinor,a))}</strong>${masterActions('accounts',a)}</div></div>`).join('');
   const categories=data.categories.map(c=>`<div class="settings-line"><div class="setting-details"><strong>${esc(c.name)}</strong>
-    <span>${c.kind==='income'?'Einnahme':'Ausgabe'}</span></div></div>`).join('');
-  const payees=data.payees.map(p=>`<div class="settings-line"><div class="setting-details"><strong>${esc(p.name)}</strong></div></div>`).join('');
+    <span>${c.kind==='income'?'Einnahme':'Ausgabe'}${c.parentId? ' · '+esc(data.categories.find(parent=>parent.id===c.parentId)?.name??'') : ''}</span></div>${masterActions('categories',c)}</div>`).join('');
+  const payees=data.payees.map(p=>`<div class="settings-line"><div class="setting-details"><strong>${esc(p.name)}</strong></div>${masterActions('payees',p)}</div>`).join('');
   return `<section class="intro"><div><div class="eyebrow">Verwaltung · Dashboard-Server</div><h1>Einstellungen</h1></div></section>
     <section class="card"><h2>Datenquelle wechseln</h2>
       <p class="muted small">Aktiv: Dashboard-Server. Der Wechsel zur lokalen Datenbank wird erst nach deiner ausdrücklichen Bestätigung ausgeführt. Lokale und Server-Buchungen bleiben getrennt.</p>
       <button type="button" class="btn secondary" data-action="server-switch-local" ${data.pending?'disabled':''}>Zum lokalen Modus wechseln</button>
       ${data.pending?'<p class="warning">Zuerst den offenen Server-Schreibauftrag im Dashboard klären.</p>':''}</section>
-    <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Konten (${data.accounts.length})</strong>
+    <details class="card account-disclosure" data-master-section="accounts"><summary class="disclosure-toggle"><span><strong>Konten (${data.accounts.length})</strong>
       <small>Serverkonten · ${accountWrite?'Neue Konten anlegen möglich':'Anlage mit Administratorzugang und aktueller API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
       <div class="disclosure-body">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}
       ${accountWrite?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-account">+ Konto anlegen</button></div>':''}</div></details>
@@ -435,15 +442,16 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
       <select id="srv-default-account"><option value="0">Erstes aktives Serverkonto</option>${defaultOptions}</select></label>
       <button class="btn secondary" data-action="server-save-default">Standardkonto speichern</button>
       <p class="muted small">Nur eine Einstellung auf diesem Gerät. Sie verändert keine lokalen oder serverseitigen Buchungen.</p></section>
-    <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Kategorien (${data.categories.length})</strong>
+    <details class="card account-disclosure" data-master-section="categories"><summary class="disclosure-toggle"><span><strong>Kategorien (${data.categories.length})</strong>
       <small>Vom Server gelesen · ${canWriteMaster?'Neue Kategorien anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
       <div class="disclosure-body">${categories||'<div class="empty">Keine Serverkategorien verfügbar.</div>'}
       ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-category">+ Kategorie anlegen</button></div>':''}</div></details>
-    <details class="card account-disclosure"><summary class="disclosure-toggle"><span><strong>Empfänger (${data.payees.length})</strong>
+    <details class="card account-disclosure" data-master-section="payees"><summary class="disclosure-toggle"><span><strong>Empfänger (${data.payees.length})</strong>
       <small>Vom Server gelesen · ${canWriteMaster?'Neue Empfänger anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
       <div class="disclosure-body">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}
       ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-payee">+ Empfänger anlegen</button></div>':''}</div></details>
     <p class="muted small">${esc(writeNotice)} Neue Konten beginnen mit 0 Saldo; den tatsächlichen Kontostand kannst du danach separat abgleichen. Bereits vorhandene Buchungen werden nicht verändert.</p>
+    ${!data.masterDataEditSupported?'<p class="muted small">'+(uiEnglish()?'Editing and deleting server master data requires the updated Mobile API.':'Bearbeiten und Löschen von Server-Stammdaten benötigt die aktualisierte Mobile-API.')+'</p>':''}
     ${bookingListSettingsHtml(readBookingList())}
     ${themeSettingsHtml(theme)}
     <section class="card"><div class="section-title"><h2>Dashboard-Verbindung</h2>

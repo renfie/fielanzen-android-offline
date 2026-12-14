@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.9 (14.12.2026) – Server-Stammdaten bearbeiten und löschen
+- Konten, Kategorien und Empfänger unter Mehr → Einstellungen umbenennen und nach Bestätigung löschen; Konten nur für Admins, Kategorien/Empfänger für Admins und Editoren.
+- Wie im Dashboard wird nur der Name geändert; Währungen, Salden und Hierarchien bleiben erhalten. Server muss verwendete Stammdaten vor Löschung schützen; keine kaskadierende Löschung von Finanzbuchungen.
+- Separate Capability master_data_edit_delete und Datensatzrevision, If-Match, verschlüsselt gespeicherte UUID-Aufträge. Ältere Server behalten bisherige Funktionen.
+- Verwaltungsbereiche bleiben beim Aktualisieren geöffnet; deutsche und englische Dialoge.
+- Keine Änderung am Dashboard, lokalen Finanzdaten oder Sicherungsformat. Version 0.2.9, versionCode 20900; [Release Notes](docs/releases/v0.2.9.md).
+
 ## 0.2.8 (13.12.2026) – Deutsch-/Englisch-Oberfläche und stabiler Sprachwechsel
 - Sprachauswahl unter **Mehr → Einstellungen → Sprache**: Systemeinstellung, Deutsch oder English. Geräteweit gespeichert, lokal und im Servermodus auch offline nutzbar.
 - Bestehenden Übersetzungskatalog des Finanzdashboards lesend übernommen und um Android-spezifische Menüs, Buchungsformulare, Auswertungen, Einstellungen, Sicherheits- und Sicherungsdialoge ergänzt.
