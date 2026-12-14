@@ -43,7 +43,7 @@ test('accessible icon pairs and search fields for all six lists',()=>{
  for(const resource of ['account','category','payee'])for(const server of [false,true]){
   const action=(server?'server-':'')+resource,html=masterActionIcons(action,7,false);
   const prefix=server?'server-':'';
-  assert.match(html,new RegExp('data-action=" '+prefix+'edit-'+resource+'"'.replace('" ','"')));
+  assert.ok(html.includes('data-action="'+prefix+'edit-'+resource+'"'));
   assert.ok(html.includes('data-action="'+prefix+'delete-'+resource+'"'));
   assert.ok(html.includes('aria-label="Bearbeiten"'));assert.ok(html.includes('aria-label="Löschen"'));
   assert.equal((html.match(/<svg/g)||[]).length,2);
