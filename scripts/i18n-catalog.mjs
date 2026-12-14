@@ -1404,7 +1404,7 @@ Object.assign(catalog,{
   "Kategorie „": "Category “",
   "Empfänger „": "Payee “",
   "“ wirklich als neues Server-": "” – really create as new server",
-  "anlegen?\\\\n\\\\nDie lokale Finanzdatenbank bleibt unverändert.": "? The local finance database remains unchanged.",
+  
   "Eingabe prüfen": "Check input",
   "Sicherheitsabfrage": "Confirmation",
   "Bitte beachten:": "Please note:",

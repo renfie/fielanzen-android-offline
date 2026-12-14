@@ -1,3 +1,4 @@
+import {masterActionIcons,masterSearchHtml,masterSearchRowAttrs} from './master-list-ui.js';
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
 //
@@ -421,14 +422,13 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
   const masterActions=(resource:MasterDataResource,row:{id:number;revision?:string}):string=>{
     if(!canEditMasterData(resource,data.masterDataEditSupported,data.session,!!data.pending||data.loading,row.revision))return '';
     const action=resource==='accounts'?'account':resource==='categories'?'category':'payee';
-    return '<div class="btn-row master-row-actions"><button type="button" class="btn secondary" data-action="server-edit-'+action+'" data-id="'+row.id+'">'+(uiEnglish()?'Edit':'Bearbeiten')+'</button><button type="button" class="btn danger" data-action="server-delete-'+action+'" data-id="'+row.id+'">'+(uiEnglish()?'Delete':'Löschen')+'</button></div>';
+    return masterActionIcons('server-'+action,row.id,uiEnglish());
   };
-  const accountRows=data.accounts.map(a=>`<div class="settings-line"><div class="setting-details"><strong>${esc(a.name)}</strong>
-    <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span></div>
-    <div class="master-row-end"><strong>${esc(formatMinor(a.balanceMinor,a))}</strong>${masterActions('accounts',a)}</div></div>`).join('');
-  const categories=data.categories.map(c=>`<div class="settings-line"><div class="setting-details"><strong>${esc(c.name)}</strong>
+  const accountRows=data.accounts.map(a=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(a.name,a.id,a.currency)}><div class="setting-details"><strong>${esc(a.name)}</strong>
+    <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span><strong class="master-balance">${esc(formatMinor(a.balanceMinor,a))}</strong></div>${masterActions('accounts',a)}</div>`).join('');
+  const categories=data.categories.map(c=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(c.name,c.id,data.categories.find(parent=>parent.id===c.parentId)?.name,c.kind,c.kind==='income'?'Einnahme Income':'Ausgabe Expense')}><div class="setting-details"><strong>${esc(c.name)}</strong>
     <span>${c.kind==='income'?'Einnahme':'Ausgabe'}${c.parentId? ' · '+esc(data.categories.find(parent=>parent.id===c.parentId)?.name??'') : ''}</span></div>${masterActions('categories',c)}</div>`).join('');
-  const payees=data.payees.map(p=>`<div class="settings-line"><div class="setting-details"><strong>${esc(p.name)}</strong></div>${masterActions('payees',p)}</div>`).join('');
+  const payees=data.payees.map(p=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(p.name,p.id)}><div class="setting-details"><strong>${esc(p.name)}</strong></div>${masterActions('payees',p)}</div>`).join('');
   return `<section class="intro"><div><div class="eyebrow">Verwaltung · Dashboard-Server</div><h1>Einstellungen</h1></div></section>
     <section class="card"><h2>Datenquelle wechseln</h2>
       <p class="muted small">Aktiv: Dashboard-Server. Der Wechsel zur lokalen Datenbank wird erst nach deiner ausdrücklichen Bestätigung ausgeführt. Lokale und Server-Buchungen bleiben getrennt.</p>
@@ -436,20 +436,29 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
       ${data.pending?'<p class="warning">Zuerst den offenen Server-Schreibauftrag im Dashboard klären.</p>':''}</section>
     <details class="card account-disclosure" data-master-section="accounts"><summary class="disclosure-toggle"><span><strong>Konten (${data.accounts.length})</strong>
       <small>Serverkonten · ${accountWrite?'Neue Konten anlegen möglich':'Anlage mit Administratorzugang und aktueller API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}
-      ${accountWrite?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-account">+ Konto anlegen</button></div>':''}</div></details>
+      <div class="disclosure-body" data-master-list>
+      ${accountWrite?'<div class="btn-row master-create"><button type="button" class="btn secondary" data-action="server-add-account">+ Konto anlegen</button></div>':''}
+      ${masterSearchHtml('server-account-manage-search','accounts',uiEnglish())}
+      <div class="master-results">${accountRows||'<div class="empty">Keine Serverkonten verfügbar.</div>'}</div>
+      <p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p></div></details>
     <section class="card"><h2>Standardkonto</h2><label class="field">Konto für neue Serverbuchungen
       <select id="srv-default-account"><option value="0">Erstes aktives Serverkonto</option>${defaultOptions}</select></label>
       <button class="btn secondary" data-action="server-save-default">Standardkonto speichern</button>
       <p class="muted small">Nur eine Einstellung auf diesem Gerät. Sie verändert keine lokalen oder serverseitigen Buchungen.</p></section>
     <details class="card account-disclosure" data-master-section="categories"><summary class="disclosure-toggle"><span><strong>Kategorien (${data.categories.length})</strong>
       <small>Vom Server gelesen · ${canWriteMaster?'Neue Kategorien anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${categories||'<div class="empty">Keine Serverkategorien verfügbar.</div>'}
-      ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-category">+ Kategorie anlegen</button></div>':''}</div></details>
+      <div class="disclosure-body" data-master-list>
+      ${canWriteMaster?'<div class="btn-row master-create"><button type="button" class="btn secondary" data-action="server-add-category">+ Kategorie anlegen</button></div>':''}
+      ${masterSearchHtml('server-category-manage-search','categories',uiEnglish())}
+      <div class="master-results">${categories||'<div class="empty">Keine Serverkategorien verfügbar.</div>'}</div>
+      <p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p></div></details>
     <details class="card account-disclosure" data-master-section="payees"><summary class="disclosure-toggle"><span><strong>Empfänger (${data.payees.length})</strong>
       <small>Vom Server gelesen · ${canWriteMaster?'Neue Empfänger anlegen möglich':'Anlage benötigt Schreibrechte und aktuelle API'}</small></span><span class="disclosure-chevron">⌄</span></summary>
-      <div class="disclosure-body">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}
-      ${canWriteMaster?'<div class="btn-row"><button type="button" class="btn secondary" data-action="server-add-payee">+ Empfänger anlegen</button></div>':''}</div></details>
+      <div class="disclosure-body" data-master-list>
+      ${canWriteMaster?'<div class="btn-row master-create"><button type="button" class="btn secondary" data-action="server-add-payee">+ Empfänger anlegen</button></div>':''}
+      ${masterSearchHtml('server-payee-manage-search','payees',uiEnglish())}
+      <div class="master-results">${payees||'<div class="empty">Keine Serverempfänger verfügbar.</div>'}</div>
+      <p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p></div></details>
     <p class="muted small">${esc(writeNotice)} Neue Konten beginnen mit 0 Saldo; den tatsächlichen Kontostand kannst du danach separat abgleichen. Bereits vorhandene Buchungen werden nicht verändert.</p>
     ${!data.masterDataEditSupported?'<p class="muted small">'+(uiEnglish()?'Editing and deleting server master data requires the updated Mobile API.':'Bearbeiten und Löschen von Server-Stammdaten benötigt die aktualisierte Mobile-API.')+'</p>':''}
     ${bookingListSettingsHtml(readBookingList())}

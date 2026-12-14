@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.9` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.10` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -147,3 +147,7 @@ Der Sprachwechsel aktualisiert die Oberfläche direkt, ohne WebView-Neustart, ne
 ## Server-Stammdaten bearbeiten und löschen (0.2.9)
 
 Unter **Mehr → Einstellungen → Konten / Kategorien / Empfänger** können Administratoren Serverkonten umbenennen oder löschen; berechtigte Admins und Editoren können Serverkategorien und Empfänger umbenennen oder löschen. Wie im Web-Dashboard wird nur der Name bearbeitet. Währung, Salden, Kategoriehierarchie und vorhandene Zuordnungen bleiben unverändert. Löschen erfordert ausdrückliche Bestätigung und serverseitigen Schutz verwendeter Datensätze, Regeln und Unterkategorien; keine kaskadierende Buchungslöschung. Lokale Verwaltung bleibt getrennt. Geöffnete Verwaltungsbereiche bleiben beim Aktualisieren offen. Voraussetzung: `features.master_data_edit_delete: true` und `revision` je Datensatz. Ältere APIs behalten ihre bisherigen Lese-/Anlagefunktionen. PUT sendet `{"title":"Neuer Name"}`, DELETE sendet `{}`, jeweils mit If-Match und Idempotency-Key. Bei unklarer Antwort keine neue UUID automatisch erzeugen. Siehe [zweisprachige Release Notes](docs/releases/v0.2.9.md).
+
+## Kompakte Stammdatenverwaltung (0.2.10)
+
+Unter **Mehr → Einstellungen → Konten / Kategorien / Empfänger** besitzen alle drei Listen lokal und im Servermodus ein Suchfeld. Namen und IDs sind durchsuchbar; Serverkategorien zusätzlich nach Oberkategorie und Art. Die Neuanlage befindet sich oberhalb der jeweiligen Liste, auch bei vielen Empfängern. Bearbeiten- und Löschen-Symbole bleiben mit 44px großen, beschrifteten Touchflächen nebeneinander. Lokales Löschen verwendet die bisherigen Referenzprüfungen, serverseitig gelten weiterhin Rechte und Revisionen. Bestätigungen zur Neuanlage verwenden echte Zeilenumbrüche auf Deutsch und Englisch. Keine Änderung der Dashboard-API oder Finanzdatenformate. Siehe [zweisprachige Release Notes](docs/releases/v0.2.10.md).

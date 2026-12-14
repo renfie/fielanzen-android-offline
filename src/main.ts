@@ -1,3 +1,4 @@
+import {masterActionIcons,masterSearchHtml,masterSearchRowAttrs,applyMasterSearch,masterCreateConfirmation,masterDeleteConfirmation} from './master-list-ui.js';
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
 //
@@ -48,7 +49,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.9';
+export const APP_VERSION='0.2.10';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -839,13 +840,13 @@ function payeeResultsHtml():string {
   for(const b of state.bookings)if(b.payeeId!==null)counts.set(b.payeeId,(counts.get(b.payeeId)??0)+1);
   const needle=payeeQuery.trim().toLocaleLowerCase('de');
   const filtered=state.payees.filter(p=>p.name.toLocaleLowerCase('de').includes(needle)||String(p.id).includes(needle));
-  return `${filtered.slice(0,visiblePayeeCount).map(p=>`<div class="settings-line"><div class="setting-details"><strong>${esc(p.name)}</strong><span>ID ${p.id} · ${counts.get(p.id)??0} Buchungen</span></div><button class="btn secondary settings-edit" data-action="edit-payee" data-id="${p.id}">Bearbeiten</button></div>`).join('')||'<div class="empty">Keine passenden Empfänger gefunden.</div>'}
+  return `${filtered.slice(0,visiblePayeeCount).map(p=>`<div class="settings-line master-list-row"><div class="setting-details"><strong>${esc(p.name)}</strong><span>ID ${p.id} · ${counts.get(p.id)??0} Buchungen</span></div>${masterActionIcons('payee',p.id,uiEnglish())}</div>`).join('')||'<div class="empty">Keine passenden Empfänger gefunden.</div>'}
     ${filtered.length>visiblePayeeCount?`<div class="bookings-more"><span>${visiblePayeeCount} von ${filtered.length} angezeigt</span><button class="btn secondary" data-action="more-payees">Weitere 60 anzeigen</button></div>`:''}`;
 }
 function updatePayeeResults():void {const area=document.querySelector('#payee-results');if(area)area.innerHTML=payeeResultsHtml();}
 function categoryResultsHtml(counts:Map<number,number>):string {
   const filtered=filterManagedCategories(state.categories,categoryQuery,categoryKindFilter);
-  return `${filtered.slice(0,visibleCategoryCount).map(c=>`<div class="settings-line"><div class="setting-details"><strong>${esc(c.name)}</strong><span>${c.kind==='income'?'Einnahme':'Ausgabe'} · ${counts.get(c.id)??0} Buchungen · ID ${c.id}</span></div><button class="btn secondary settings-edit" data-action="edit-category" data-id="${c.id}">Bearbeiten</button></div>`).join('')||'<div class="empty">Keine passenden Kategorien gefunden.</div>'}
+  return `${filtered.slice(0,visibleCategoryCount).map(c=>`<div class="settings-line master-list-row"><div class="setting-details"><strong>${esc(c.name)}</strong><span>${c.kind==='income'?'Einnahme':'Ausgabe'} · ${counts.get(c.id)??0} Buchungen · ID ${c.id}</span></div>${masterActionIcons('category',c.id,uiEnglish())}</div>`).join('')||'<div class="empty">Keine passenden Kategorien gefunden.</div>'}
     ${filtered.length>visibleCategoryCount?`<div class="bookings-more"><span>${visibleCategoryCount} von ${filtered.length} Kategorien</span><button class="btn secondary" data-action="more-categories">Weitere 60 anzeigen</button></div>`:''}`;
 }
 function updateCategoryResults():void {
@@ -918,8 +919,9 @@ function settingsHtml(): string {
   for(const b of state.bookings)if(b.categoryId!==null)categoryCounts.set(b.categoryId,(categoryCounts.get(b.categoryId)??0)+1);
   return `<section class="intro"><div><div class="eyebrow">Lokale Verwaltung</div><h1>Einstellungen</h1></div></section>
     <section class="card"><div class="section-title"><h2><button type="button" class="manage-toggle" data-action="toggle-accounts" aria-expanded="${accountsOpen}" aria-controls="account-management"><span class="manage-chevron">⌄</span> Konten (${state.accounts.length})</button></h2><button class="btn text" data-action="add-account">+ Hinzufügen</button></div>
-      <div id="account-management" ${accountsOpen?'':'hidden'}>
-      ${state.accounts.map(a=>`<div class="settings-line"><div class="setting-details"><strong>${esc(a.name)}${accountChoice===a.id?' · ★ Standard':''}</strong><span>Anfangsbestand: ${formatEuro(a.openingCents)} · Aktuell: ${formatEuro(balances.get(a.id)??0)}</span></div><button class="btn secondary settings-edit" data-action="edit-account" data-id="${a.id}">Bearbeiten</button></div>`).join('') || '<div class="empty">Noch keine Konten</div>'}<div class="btn-row"><button class="btn secondary" data-action="reconcile-account">Kontostand abgleichen</button></div></div></section>
+      <div id="account-management" data-master-list ${accountsOpen?'':'hidden'}>
+      ${masterSearchHtml('local-account-manage-search','accounts',uiEnglish())}
+      <div class="master-results">${state.accounts.map(a=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(a.name,a.id)}><div class="setting-details"><strong>${esc(a.name)}${accountChoice===a.id?' · ★ Standard':''}</strong><span>Anfangsbestand: ${formatEuro(a.openingCents)} · Aktuell: ${formatEuro(balances.get(a.id)??0)}</span></div>${masterActionIcons('account',a.id,uiEnglish())}</div>`).join('') || '<div class="empty">Noch keine Konten</div>'}</div><p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p><div class="btn-row"><button class="btn secondary" data-action="reconcile-account">Kontostand abgleichen</button></div></div></section>
     <section class="card"><div class="section-title"><h2>Standardkonto</h2></div>
       <label class="field">Bei neuen Buchungen und Regeln vorausgewähltes Konto
       <select id="preferred-account"><option value="">Kein Standardkonto (erstes Konto verwenden)</option>${state.accounts.map(a=>option(a.id,a.name,accountChoice)).join('')}</select></label>
@@ -1267,7 +1269,7 @@ function serverMasterDataDialog(resource:MasterDataResource):void{
          resource==='categories'&&remote.categories.some(c=>c.name.toLocaleLowerCase('de')===matchName&&
           c.kind===payload.kind&&(c.parentId??null)===(payload.parent_id??null)))
         throw new Error('Ein Eintrag mit diesem Namen existiert bereits.');
-      if(!window.confirm('„'+payload.title+'“ wirklich als neues Server-'+display+' anlegen?\\n\\nDie lokale Finanzdatenbank bleibt unverändert.'))return;
+      if(!window.confirm(masterCreateConfirmation(payload.title,resource,uiEnglish())))return;
       sending=true;submit.disabled=true;
       const request=createMasterDataPending(remote.server,resource,payload);
       await issueServerWrite(request);
@@ -1322,7 +1324,7 @@ function serverMasterMutation(resource:MasterDataResource,id:number,remove=false
         throw new Error(t('Datensatz wurde geändert. Bitte Dialog schließen und neu öffnen.','Record changed. Close and reopen this dialog.'));
       const title=dlg.querySelector<HTMLInputElement>('#master-edit-title')?.value;
       if(!remove&&title?.trim()===row.name){dlg.close();return;}
-      if(remove&&!window.confirm(t('„'+row.name+'“ wirklich endgültig löschen? Es werden keine Finanzbuchungen gelöscht.','Permanently delete “'+row.name+'”? No transactions will be deleted.')))return;
+      if(remove&&!window.confirm(masterDeleteConfirmation(row.name,en,true)))return;
       const request=createMasterDataMutation(remote.server,resource,remove?'DELETE':'PUT',id,revision,title);
       sending=true;submit.disabled=true;closers.forEach(b=>b.disabled=true);
       await issueServerWrite(request);
@@ -1803,6 +1805,8 @@ function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
   if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
   applyTheme();
+  const masterQueries=new Map(Array.from(app.querySelectorAll<HTMLInputElement>('input[data-master-search]')).map(input=>[input.id,input.value]));
+  const activeMasterSearch=document.activeElement instanceof HTMLInputElement&&document.activeElement.hasAttribute('data-master-search')?document.activeElement:null;
   const openMasterSections=serverMode&&view==='settings'?Array.from(app.querySelectorAll<HTMLDetailsElement>('details[data-master-section][open]')).map(d=>d.dataset.masterSection):[];
   app.innerHTML = `<header class="top"><span class="logo" aria-hidden="true"><img class="wolf-logo" src="./sea-wolves-logo.webp" alt=""/><span class="logo-fallback">F</span></span><div><div class="brand">FieLanzen <span style="font-weight:500">Offline</span></div><div class="subbrand">Eigenständige Finanzverwaltung</div></div><span class="top-pill">${serverMode?'SERVER':'LOKAL'}</span></header>
     <div class="mode-banner ${serverMode?'mode-server':'mode-local'}" role="status" aria-live="polite">
@@ -1814,6 +1818,11 @@ function render(): void {
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
   app.querySelectorAll<HTMLDetailsElement>('details[data-master-section]').forEach(d=>{if(openMasterSections.includes(d.dataset.masterSection))d.open=true;});
+  app.querySelectorAll<HTMLInputElement>('input[data-master-search]').forEach(input=>{
+    input.value=masterQueries.get(input.id)??'';
+    applyMasterSearch(input);
+    if(activeMasterSearch?.id===input.id)input.focus({preventScroll:true});
+  });
   const logo = document.querySelector<HTMLImageElement>('.wolf-logo');
   if (logo) {
     const fallback = () => { logo.hidden = true; };
@@ -1862,7 +1871,7 @@ function payeeDialog(id?:number):void {
   if(current){
     const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
     dlg.querySelector('#remove-payee')?.addEventListener('click',async()=>{
-      if(!window.confirm(`Empfänger „${current.name}“ wirklich löschen? Verwendete Empfänger bleiben geschützt.`))return;
+      if(!window.confirm(masterDeleteConfirmation(current.name,uiEnglish(),false)))return;
       try {await storage.removePayee(current.id);dlg.close();state=await storage.read();scheduleSnapshotStaging();render();}
       catch(err){const el=dlg.querySelector('#dialog-error')!;el.className='error';el.textContent=err instanceof Error?err.message:String(err);}
     });
@@ -2042,6 +2051,20 @@ function reconcileAccountDialog(accountId?:number):void{
   });
   dlg.querySelector('#reconcile-target')?.addEventListener('input',update);
 }
+let localMasterDeleteBusy=false;
+async function removeLocalMaster(resource:MasterDataResource,id:number):Promise<void>{
+  if(serverMode||view!=='settings'||localMasterDeleteBusy||!appUnlocked||backgroundStamp!==null)return;
+  const row=state[resource].find(item=>item.id===id);
+  if(!row||!window.confirm(masterDeleteConfirmation(row.name,uiEnglish(),false)))return;
+  localMasterDeleteBusy=true;
+  try{
+    if(resource==='accounts')await storage.removeAccount(id);
+    else if(resource==='categories')await storage.removeCategory(id);
+    else await storage.removePayee(id);
+    state=await storage.read();scheduleSnapshotStaging();render();
+  }catch(error){window.alert(error instanceof Error?error.message:String(error));}
+  finally{localMasterDeleteBusy=false;}
+}
 function editAccount(id: number): void {
   const acc=state.accounts.find(a=>a.id===id);
   if (!acc) return;
@@ -2052,7 +2075,7 @@ function editAccount(id: number): void {
   },'Speichern',`<button type="button" class="btn danger" id="remove-account">Löschen</button>`);
   const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
   dlg.querySelector('#remove-account')?.addEventListener('click',async()=>{
-    if(!window.confirm(`Konto „${acc.name}“ endgültig löschen? Konten mit Buchungen werden geschützt.`)) return;
+    if(!window.confirm(masterDeleteConfirmation(acc.name,uiEnglish(),false))) return;
     try {await storage.removeAccount(acc.id);dlg.close();state=await storage.read();scheduleSnapshotStaging();render();}
     catch(error){const el=dlg.querySelector('#dialog-error')!;el.className='error';el.textContent=error instanceof Error?error.message:String(error);}
   });
@@ -2067,7 +2090,7 @@ function editCategory(id: number): void {
   },'Speichern',`<button type="button" class="btn danger" id="remove-category">Löschen</button>`);
   const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
   dlg.querySelector('#remove-category')?.addEventListener('click',async()=>{
-    if(!window.confirm(`Kategorie „${cat.name}“ endgültig löschen? Kategorien mit Buchungen werden geschützt.`)) return;
+    if(!window.confirm(masterDeleteConfirmation(cat.name,uiEnglish(),false))) return;
     try {await storage.removeCategory(cat.id);dlg.close();state=await storage.read();scheduleSnapshotStaging();render();}
     catch(error){const el=dlg.querySelector('#dialog-error')!;el.className='error';el.textContent=error instanceof Error?error.message:String(error);}
   });
@@ -2351,7 +2374,7 @@ async function click(action: string, id?: number): Promise<void> {
     case 'run-due':try{await runDue();}catch(e){message=String(e);render();}break;
     case 'add-recurring':ruleDialog();break;
     case 'edit-recurring':{const r=state.recurringRules.find(x=>x.id===id);if(r)ruleDialog(r);break;}
-    case 'add-account':addAccount();break;
+    case 'add-account':accountsOpen=true;addAccount();break;
     case 'reconcile-account':reconcileAccountDialog();break;
     case 'toggle-accounts':{
       accountsOpen=!accountsOpen;
@@ -2376,6 +2399,9 @@ async function click(action: string, id?: number): Promise<void> {
     case 'add-payee':payeesOpen=true;payeeDialog();break;
     case 'edit-payee':if(id!==undefined)payeeDialog(id);break;
     case 'more-payees':visiblePayeeCount+=60;updatePayeeResults();break;
+    case 'delete-account':if(id!==undefined)await removeLocalMaster('accounts',id);break;
+    case 'delete-category':if(id!==undefined)await removeLocalMaster('categories',id);break;
+    case 'delete-payee':if(id!==undefined)await removeLocalMaster('payees',id);break;
     case 'edit-account':if(id!==undefined)editAccount(id);break;
     case 'edit-category':if(id!==undefined)editCategory(id);break;
     case 'export-backup':try {await downloadBackup();}catch(error){message=error instanceof Error?error.message:String(error);render();}break;
@@ -2628,7 +2654,10 @@ document.addEventListener('change',e=>{
   updateBookingResults();
 });
 document.addEventListener('input',e=>{
-  if(!appUnlocked)return;
+  if(!appUnlocked||backgroundStamp!==null)return;
+  if(e.target instanceof HTMLInputElement&&e.target.hasAttribute('data-master-search')&&app.contains(e.target)){
+    applyMasterSearch(e.target);return;
+  }
   if((e.target as HTMLElement).id==='category-search'){
     categoryQuery=(e.target as HTMLInputElement).value;visibleCategoryCount=60;updateCategoryResults();return;
   }

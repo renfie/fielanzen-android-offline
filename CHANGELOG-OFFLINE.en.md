@@ -2,6 +2,13 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.10 (14 December 2026) – Compact master-data lists and search
+- Consistent edit/delete icons with 44px touch targets and non-wrapping actions in local and Dashboard modes.
+- Search accounts, categories and payees by name or ID; server categories also match parent name and type. Server filters retained during settings refresh.
+- Create actions above each master-data list; no scrolling to the bottom.
+- Creation confirmation uses actual line breaks instead of visible escape sequences; bilingual deletion confirmations with existing reference and permission checks.
+- Dashboard, schema and backup formats unchanged. Version 0.2.10, versionCode 21000; [release notes](docs/releases/v0.2.10.md).
+
 ## 0.2.9 (14 December 2026) – Edit and delete server master data
 - Rename and explicitly confirm deletion of accounts, categories and payees under More → Settings. Accounts: admins only; categories/payees: admins and editors.
 - Rename only, as on the dashboard. Currency, balances and hierarchies are preserved. Server must protect referenced records; no transaction cascade deletion.

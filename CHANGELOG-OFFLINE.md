@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.10 (14.12.2026) – Kompakte Stammdatenlisten und Suche
+- Einheitliche Bearbeiten-/Löschen-Symbole mit 44px Touchflächen, ohne Umbruch der Aktionsleiste, lokal und auf dem Dashboard-Server.
+- Suchfelder für Konten, Kategorien und Empfänger (Name und ID; Serverkategorien zusätzlich Oberkategorie und Art). Serverfilter bleiben bei Aktualisierung innerhalb der Einstellungen erhalten.
+- Neuanlage oberhalb jeder Stammdatenliste; kein Scrollen ans Listenende.
+- Bestätigungsdialog zur Neuanlage: echte Zeilenumbrüche statt sichtbarer Escape-Sequenzen; Löschabfragen in beiden Sprachen, unveränderte Referenz-/Rechteprüfungen.
+- Keine Änderung am Dashboard, Datenbankschema oder Sicherungsformat. Version 0.2.10, versionCode 21000; [Release Notes](docs/releases/v0.2.10.md).
+
 ## 0.2.9 (14.12.2026) – Server-Stammdaten bearbeiten und löschen
 - Konten, Kategorien und Empfänger unter Mehr → Einstellungen umbenennen und nach Bestätigung löschen; Konten nur für Admins, Kategorien/Empfänger für Admins und Editoren.
 - Wie im Dashboard wird nur der Name geändert; Währungen, Salden und Hierarchien bleiben erhalten. Server muss verwendete Stammdaten vor Löschung schützen; keine kaskadierende Löschung von Finanzbuchungen.
