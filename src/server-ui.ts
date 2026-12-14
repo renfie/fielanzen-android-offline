@@ -421,8 +421,8 @@ export function serverSettingsHtml(data:ServerViewData,theme:AppTheme):string {
   const defaultOptions=data.accounts.filter(a=>a.active).map(a=>`<option value="${a.id}" ${localDefault(data.server)===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
   const masterActions=(resource:MasterDataResource,row:{id:number;revision?:string}):string=>{
     if(!canEditMasterData(resource,data.masterDataEditSupported,data.session,!!data.pending||data.loading,row.revision))return '';
-    const action=resource==='accounts'?'account':resource==='categories'?'category':'payee';
-    return masterActionIcons('server-'+action,row.id,uiEnglish());
+    const action=resource==='accounts'?'server-account':resource==='categories'?'server-category':'server-payee';
+    return masterActionIcons(action,row.id,uiEnglish());
   };
   const accountRows=data.accounts.map(a=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(a.name,a.id,a.currency)}><div class="setting-details"><strong>${esc(a.name)}</strong>
     <span>${esc(a.currency)} · ${a.active?'aktiv':'inaktiv'}</span><strong class="master-balance">${esc(formatMinor(a.balanceMinor,a))}</strong></div>${masterActions('accounts',a)}</div>`).join('');
