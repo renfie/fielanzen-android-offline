@@ -8,6 +8,7 @@
 - Clear encrypted pending intent after a definitive 4xx JSON rejection of the first booking attempt; ambiguous outcomes and rejected retries retain the lock and original UUID.
 - Check HTTP 2xx booking receipt for a matching ID and save/delete status; otherwise keep the intent pending.
 - Older Dashboard versions may still reject edits of recurring bookings; enabling them requires a separate Dashboard update. Dashboard, SQLite and backup formats unchanged.
+- Pin the glob build dependency of rimraf 6.1.5 to compatible, available version 15.0.5 (15.0.6 returned HTTP 404).
 - Regular version 0.2.11, versionCode 21100; [release notes](docs/releases/v0.2.11.md).
 
 ## 0.2.10 (14 December 2026) – Compact master-data lists and search

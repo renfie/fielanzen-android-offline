@@ -26,5 +26,10 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "rimraf@6.1.5": {
+      "glob": "15.0.5"
+    }
   }
 }

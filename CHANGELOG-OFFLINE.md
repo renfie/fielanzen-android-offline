@@ -8,6 +8,7 @@
 - Bei eindeutiger 4xx-JSON-Ablehnung des ersten Buchungsauftrags verschlüsselten Auftrag freigeben; unklare Antworten und abgelehnte Wiederholungsversuche behalten die Sicherheitssperre und ursprüngliche UUID.
 - HTTP-2xx-Buchungsbestätigung auf passende ID und Speicher-/Löschstatus prüfen; sonst Auftrag offen lassen.
 - Ältere Dashboard-Versionen können die Änderung wiederkehrender Buchungen noch ablehnen; serverseitige Freigabe erfordert separates Dashboard-Update. Keine Änderung an Dashboard, SQLite oder Sicherungsformat.
+- Build-Abhängigkeit glob für rimraf 6.1.5 auf verfügbare, kompatible Version 15.0.5 begrenzt (15.0.6 lieferte HTTP 404).
 - Reguläre Version 0.2.11, versionCode 21100; [Release Notes](docs/releases/v0.2.11.md).
 
 ## 0.2.10 (14.12.2026) – Kompakte Stammdatenlisten und Suche
