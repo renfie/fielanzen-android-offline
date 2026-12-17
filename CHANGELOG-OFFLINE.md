@@ -2,6 +2,14 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.11 (17.12.2026) – Eindeutige Ablehnungen von Serverbuchungen
+- Bearbeitung einer einzelnen mit einer Wiederholungsregel verknüpften Buchung erläutert; ausschließlich Buchungs-API, keine Regeländerung.
+- Konkrete JSON-Serverfehler bei Buchungen anzeigen, insbesondere HTTP 409 statt fälschlich pauschal abgelaufener Revision.
+- Bei eindeutiger 4xx-JSON-Ablehnung des ersten Buchungsauftrags verschlüsselten Auftrag freigeben; unklare Antworten und abgelehnte Wiederholungsversuche behalten die Sicherheitssperre und ursprüngliche UUID.
+- HTTP-2xx-Buchungsbestätigung auf passende ID und Speicher-/Löschstatus prüfen; sonst Auftrag offen lassen.
+- Ältere Dashboard-Versionen können die Änderung wiederkehrender Buchungen noch ablehnen; serverseitige Freigabe erfordert separates Dashboard-Update. Keine Änderung an Dashboard, SQLite oder Sicherungsformat.
+- Reguläre Version 0.2.11, versionCode 21100; [Release Notes](docs/releases/v0.2.11.md).
+
 ## 0.2.10 (14.12.2026) – Kompakte Stammdatenlisten und Suche
 - Einheitliche Bearbeiten-/Löschen-Symbole mit 44px Touchflächen, ohne Umbruch der Aktionsleiste, lokal und auf dem Dashboard-Server.
 - Suchfelder für Konten, Kategorien und Empfänger (Name und ID; Serverkategorien zusätzlich Oberkategorie und Art). Serverfilter bleiben bei Aktualisierung innerhalb der Einstellungen erhalten.

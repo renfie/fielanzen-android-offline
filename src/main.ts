@@ -29,6 +29,7 @@ import type {ReconciliationResult} from './server-reconciliation.js';
 import {normalizeDashboardUrl,probeDashboard,DashboardClient,createPendingWrite} from './dashboard-api.js';
 import type {RemoteAccount,RemoteCategory,RemotePayee,RemoteBooking,RemoteDraft,PendingWrite} from './dashboard-api.js';
 import {validateRemoteDraft,parsePending,DashboardApiError} from './dashboard-protocol.js';
+import {isBookingWrite,bookingWriteRejectionIsDefinitive} from './server-write-payload.js';
 import {secureSession} from './secure-session.js';
 import {mtlsHttp} from './mtls-http.js';
 import {connectWithOptionalClientCertificate} from './dashboard-connection.js';
@@ -49,7 +50,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.10';
+export const APP_VERSION='0.2.11';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1344,6 +1345,7 @@ function serverCreateDialog(booking?:RemoteBooking):void{
   const source=remote.accounts.find(a=>a.id===booking?.accountId)??remote.accounts.find(a=>a.id===remoteDefaultAccount())??remote.accounts.find(a=>a.active);
   const kind=booking?.kind??'expense';
   const fields=`<p class="muted small">Diese Buchung wird ausschließlich auf ${esc(remote.server)} geschrieben; die lokale SQLite-Datenbank bleibt unverändert.</p>
+    ${booking&&(booking.isRecurring||booking.isRuleMatched)?`<p class="muted small">${esc(uiEnglish()?'Only this individual booking is edited. The recurring rule is not sent.':'Nur diese einzelne Buchung wird bearbeitet. Die Wiederholungsregel wird nicht mitgesendet.')}</p>`:''}
     <div class="form-grid"><label class="field">Art<select id="srv-kind"><option value="expense" ${kind==='expense'?'selected':''}>Ausgabe</option><option value="income" ${kind==='income'?'selected':''}>Einnahme</option><option value="transfer" ${kind==='transfer'?'selected':''}>Umbuchung</option></select></label>
     <label class="field">Betrag (${esc(source?.currency??'EUR')})<input id="srv-amount" type="text" inputmode="decimal" required value="${booking?esc(String(booking.amountMinor/(10**(source?.decimals??2))).replace('.',',')):''}" placeholder="0,00"></label></div>
     <label class="field">Quellkonto<select id="srv-account">${remote.accounts.filter(a=>a.active).map(a=>option(a.id,a.name,booking?.accountId??source?.id)).join('')}</select></label>
@@ -1401,8 +1403,12 @@ function serverCreateDialog(booking?:RemoteBooking):void{
       const request=createPendingWrite(remote.server,booking?'PUT':'POST',booking?.id??null,draft,booking?.revision);
       await issueServerWrite(request);
       dlg.close();
-    }catch(error){const node=dlg.querySelector<HTMLElement>('#dialog-error')!;node.className='error';node.textContent=error instanceof Error?error.message:String(error);}
-    finally{button.disabled=false;}
+    }catch(error){
+      const node=dlg.querySelector<HTMLElement>('#dialog-error')!;node.className='error';
+      node.textContent=error instanceof Error?error.message:String(error);
+      if(remote.pending)node.textContent+=' '+(uiEnglish()?'Resolve the pending operation first; do not send a new UUID.':'Offenen Auftrag zuerst klären; nicht erneut mit neuer UUID senden.');
+    }
+    finally{button.disabled=!!remote.pending;}
   })();});
   dlg.showModal();
 }
@@ -1610,16 +1616,19 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
     await loadRemoteServer();
     if(recurringWrite)await loadRemoteRecurring();
   }catch(error){
-    // For the NEW master-data endpoints, only an explicit HTTP rejection is
-    // definitive. Network/timeout/5xx outcomes remain encrypted and blocked.
-    if((/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||(!repeat&&isMasterDataItemPath(request.path)))&&
-       error instanceof DashboardApiError&&masterDataErrorStatusIsDefinitive(error.status)){
+    // A definitive JSON rejection of a new booking attempt is not an unknown
+    // write outcome. Replays, network/timeout/5xx and unclear responses stay pending.
+    const rejectedBooking=remote.pending?.idempotencyKey===request.idempotencyKey&&
+      bookingWriteRejectionIsDefinitive(request,repeat,error);
+    if(rejectedBooking||((/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||(!repeat&&isMasterDataItemPath(request.path)))&&
+       error instanceof DashboardApiError&&masterDataErrorStatusIsDefinitive(error.status))){
       try{await secure.clearPending();remote.pending=null;}
       catch{/* keep the original intent on disk if clearing fails */ }
     }
     // An unknown network outcome is NOT retried with a new UUID automatically.
     remote.error=error instanceof Error?error.message:'Serveroperation nicht bestätigt.';
-    if(error instanceof DashboardApiError && error.code==='conflict')remote.error+=' Die Revision ist nicht mehr aktuell. Bitte auf dem Server prüfen.';
+    if(rejectedBooking&&!remote.pending)remote.error+=' '+(uiEnglish()?'The rejected operation was cleared.':'Der abgelehnte Auftrag wurde freigegeben.');
+    if(!isBookingWrite(request)&&error instanceof DashboardApiError && error.code==='conflict')remote.error+=' Die Revision ist nicht mehr aktuell. Bitte auf dem Server prüfen.';
     render();throw error;
   }finally{serverWriteBusy=false;}
 }

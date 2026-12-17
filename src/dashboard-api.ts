@@ -16,7 +16,7 @@ import {DashboardApiError,parseAccounts,parseCategories,parseCurrencies,parsePay
 import {masterDataCapability,masterDataEditCapability,isMasterDataItemPath} from './server-master-data.js';
 import {recurringCapability,parseServerRecurringRules} from './server-recurring.js';
 import {reconciliationCapability} from './server-reconciliation.js';
-import {mobileWriteBody,mobileErrorDetail} from './server-write-payload.js';
+import {mobileWriteBody,mobileErrorDetail,isBookingWrite,assertBookingWriteReceipt} from './server-write-payload.js';
 import {buildMonthlyPath,monthlyReportsCapability,parseMonthlyReport,type MonthQuery,type MonthlyReport} from './monthly-api.js';
 import type {ServerRecurringRule} from './server-recurring.js';
 import type {RemoteAccount,RemoteCategory,RemotePayee,RemotePage,RemoteDraft,RemoteBooking,DashboardSession,PendingWrite} from './dashboard-protocol.js';
@@ -62,13 +62,17 @@ export async function apiCall(base:string,path:string,method:'GET'|'POST'|'PUT'|
     }
   }catch{throw new DashboardApiError(0,'network','Netzwerk-/TLS-Fehler: Serverantwort unklar. Bei Client-Zertifikatspflicht unter Datenquelle ein Android-Zertifikat auswählen. Schreibvorgang nicht mit neuer ID wiederholen.');}
   if(isClientCertificateChallenge(result.status,result.data))throw new DashboardApiError(result.status,'client_certificate_required','Der HTTPS-Proxy verlangt ein Client-Zertifikat. Bitte im Android-System freigeben.');
-  if(result.status===401||result.status===403)throw new DashboardApiError(result.status,'denied','Zugriff verweigert oder API-Schlüssel widerrufen. Keine Daten geändert.');
+  const detail=mobileErrorDetail(result.data);
+  const bookingDetail=isBookingWrite({method,path})?detail??undefined:undefined;
+  const bookingMessage=bookingDetail?`HTTP ${result.status}: ${bookingDetail}`:undefined;
+  if(result.status===401||result.status===403)throw new DashboardApiError(result.status,'denied',
+    bookingMessage??'Zugriff verweigert oder API-Schlüssel widerrufen. Keine Daten geändert.',bookingDetail);
   if(result.status===409||result.status===412)throw new DashboardApiError(result.status,'conflict',
-    (isMasterDataItemPath(path)?mobileErrorDetail(result.data):null)??'Versions-/Buchungskonflikt. Serverdaten neu laden; keine automatische Überschreibung.');
-  if(result.status===428)throw new DashboardApiError(result.status,'precondition','Änderung ohne gültige Revision abgewiesen.');
+    bookingMessage??(isMasterDataItemPath(path)?detail:null)??'Versions-/Buchungskonflikt. Serverdaten neu laden; keine automatische Überschreibung.',bookingDetail);
+  if(result.status===428)throw new DashboardApiError(result.status,'precondition',
+    bookingMessage??'Änderung ohne gültige Revision abgewiesen.',bookingDetail);
   if(result.status<200||result.status>=300){
-    const detail=mobileErrorDetail(result.data);
-    throw new DashboardApiError(result.status,'http',`Dashboard antwortet mit HTTP ${result.status}. ${detail??'Die Anfrage wurde vom Server abgewiesen.'} Kein automatischer Wiederholungsversuch.`);
+    throw new DashboardApiError(result.status,'http',`Dashboard antwortet mit HTTP ${result.status}. ${detail??'Die Anfrage wurde vom Server abgewiesen.'} Kein automatischer Wiederholungsversuch.`,bookingDetail);
   }
   return asData(result.data);
 }
@@ -120,7 +124,10 @@ export class DashboardClient {
     // Booking DELETE requires an empty JSON object. Also normalizes legacy
     // encrypted pending requests that were saved with data:null on 0.2.0.
     const payload=mobileWriteBody(p);
-    return apiCall(this.base,p.path,p.method,this.token,payload,headers);
+    return apiCall(this.base,p.path,p.method,this.token,payload,headers).then(result=>{
+      assertBookingWriteReceipt(p,result);
+      return result;
+    });
   }
 }
 export function createPendingWrite(server:string,method:'POST'|'PUT'|'DELETE',id:number|null,data:RemoteDraft|null,revision?:string):PendingWrite{

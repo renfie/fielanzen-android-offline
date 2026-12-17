@@ -17,7 +17,7 @@ export interface RemotePage {items:RemoteBooking[];nextBefore:string|null;}
 export interface RemoteDraft {kind:RemoteKind;date:string;account_id:number;to_account_id?:number;category_id:number;amount_minor:number;payee_title:string;note:string;}
 export interface PendingWrite {server:string;method:'POST'|'PUT'|'DELETE';path:string;data:unknown;idempotencyKey:string;ifMatch?:string;createdAt:string;}
 export class DashboardApiError extends Error {
-  constructor(public status:number, public code:string, message:string){super(message);this.name='DashboardApiError';}
+  constructor(public status:number, public code:string, message:string, public apiDetail?:string){super(message);this.name='DashboardApiError';}
 }
 const obj=(v:unknown):v is Record<string,unknown>=>v!==null && typeof v==='object' && !Array.isArray(v);
 const int=(v:unknown):number=>typeof v==='number'?v:typeof v==='string'&&/^-?\d+$/.test(v.trim())?Number(v.trim()):NaN;

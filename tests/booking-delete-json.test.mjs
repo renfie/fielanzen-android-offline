@@ -7,8 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mobileWriteBody,mobileErrorDetail} from '../preview/src/server-write-payload.js';
-import {parsePending} from '../preview/src/dashboard-protocol.js';
+import {mobileWriteBody,mobileErrorDetail,isBookingWrite,bookingWriteRejectionIsDefinitive,assertBookingWriteReceipt} from '../preview/src/server-write-payload.js';
+import {parsePending,DashboardApiError} from '../preview/src/dashboard-protocol.js';
 import {emptyServerData,serverPageHtml} from '../preview/src/server-ui.js';
 
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -62,4 +62,45 @@ test('pending UI shows exact target and never sends a DELETE automatically',()=>
  const api=source('src/dashboard-api.ts');
  assert.match(api,/mobileWriteBody\(p\)/);
  assert.match(api,/mobileErrorDetail\(result\.data\)/);
+});
+
+test('explicit rejection of a first booking write does not create a global write lock',()=>{
+ const detail='Wiederkehrende Buchung bitte in der Weboberfläche bearbeiten.';
+ const update={...pending,method:'PUT',data:{note:'Einmalige Änderung'}};
+ const create={...pending,method:'POST',path:'/api/mobile/v1/bookings'};
+ for(const request of [update,pending,create]){
+   assert.equal(isBookingWrite(request),true);
+   for(const status of [400,401,403,404,409,412,422,428]){
+     const error=new DashboardApiError(status,'http',detail,detail);
+     assert.equal(bookingWriteRejectionIsDefinitive(request,false,error),true);
+     assert.equal(bookingWriteRejectionIsDefinitive(request,true,error),false,'a previous attempt may already have succeeded');
+   }
+   for(const status of [0,408,425,429,500,502,503,504])
+     assert.equal(bookingWriteRejectionIsDefinitive(request,false,new DashboardApiError(status,'http',detail,detail)),false);
+   for(const error of [new DashboardApiError(409,'conflict','proxy response'),new DashboardApiError(400,'client_certificate_required',detail,detail),new Error('TLS')])
+     assert.equal(bookingWriteRejectionIsDefinitive(request,false,error),false);
+ }
+ for(const path of ['/api/mobile/v1/recurring/72','/api/mobile/v1/accounts/8','/api/mobile/v1/bookings/0','/api/mobile/v1/bookings/7/other'])
+   assert.equal(bookingWriteRejectionIsDefinitive({...update,path},false,new DashboardApiError(409,'conflict',detail,detail)),false);
+ const main=source('src/main.ts');
+ assert.match(main,/bookingWriteRejectionIsDefinitive\(request,repeat,error\)/);
+ assert.match(main,/if\(rejectedBooking\|\|/);
+ assert.match(main,/if\(!isBookingWrite\(request\)&&error instanceof DashboardApiError/);
+ const api=source('src/dashboard-api.ts');
+ assert.match(api,/bookingMessage\?\?/);
+ assert.match(api,/assertBookingWriteReceipt\(p,result\)/);
+});
+
+test('booking write acknowledgement must match the request, never just HTTP 2xx',()=>{
+ const update={...pending,method:'PUT'};
+ const create={...pending,method:'POST',path:'/api/mobile/v1/bookings'};
+ assert.doesNotThrow(()=>assertBookingWriteReceipt(create,{id:20,saved:true}));
+ assert.doesNotThrow(()=>assertBookingWriteReceipt(update,{id:782,saved:true,deleted:false}));
+ assert.doesNotThrow(()=>assertBookingWriteReceipt(pending,{id:782,saved:false,deleted:true}));
+ for(const result of [null,{},'login page',{id:781,saved:true},{id:782,saved:false},{id:782,saved:true,deleted:true}])
+   assert.throws(()=>assertBookingWriteReceipt(update,result),/Buchungsbestätigung/);
+ for(const result of [{id:782,deleted:false,saved:true},{id:782,deleted:true},{id:781,deleted:true,saved:false}])
+   assert.throws(()=>assertBookingWriteReceipt(pending,result),/Buchungsbestätigung/);
+ assert.throws(()=>assertBookingWriteReceipt(create,{id:0,saved:true}));
+ assert.doesNotThrow(()=>assertBookingWriteReceipt({...pending,path:'/api/mobile/v1/recurring/72'},{}));
 });

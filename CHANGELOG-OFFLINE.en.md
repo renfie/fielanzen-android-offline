@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.11 (17 December 2026) – Definitive server booking rejections
+- Explain individual booking edits for recurring or rule-matched transactions; use only the booking API, never modify the rule.
+- Display the specific JSON server error for bookings, especially HTTP 409 instead of incorrectly assuming a stale revision.
+- Clear encrypted pending intent after a definitive 4xx JSON rejection of the first booking attempt; ambiguous outcomes and rejected retries retain the lock and original UUID.
+- Check HTTP 2xx booking receipt for a matching ID and save/delete status; otherwise keep the intent pending.
+- Older Dashboard versions may still reject edits of recurring bookings; enabling them requires a separate Dashboard update. Dashboard, SQLite and backup formats unchanged.
+- Regular version 0.2.11, versionCode 21100; [release notes](docs/releases/v0.2.11.md).
+
 ## 0.2.10 (14 December 2026) – Compact master-data lists and search
 - Consistent edit/delete icons with 44px touch targets and non-wrapping actions in local and Dashboard modes.
 - Search accounts, categories and payees by name or ID; server categories also match parent name and type. Server filters retained during settings refresh.
