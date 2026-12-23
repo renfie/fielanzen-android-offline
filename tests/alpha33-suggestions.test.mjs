@@ -8,6 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {rankSuggestions,suggestionLayout,latestSuggestionUsage,suggestionGroups,exactSuggestion,suggestionMenuHtml} from '../preview/src/suggestion-ui.js';
+import {categoryPathOptions} from '../preview/src/category-ui.js';
+import {parseCategories,validateRemoteDraft} from '../preview/src/dashboard-protocol.js';
 const read=(name)=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 test('Android suggestions search umlauts, prefer matching prefixes and recent payees',()=>{
@@ -93,4 +95,59 @@ test('bottom bookings navigation scrolls to the top without resetting filters or
   assert.match(nav,/if\(view!=='bookings'\)\{view='bookings';render\(\);\}/);
   assert.match(nav,/window\.scrollTo\(0,0\)/);
   assert.doesNotMatch(nav,/bookingQuery\s*=|visibleBookingCount\s*=|remote\.searchBookings\s*=|loadRemoteServer/);
+});
+
+test('server category paths retain the supplied hierarchy and exact leaf IDs',()=>{
+  const categories=parseCategories({items:[
+    {id:11,name:'Lebensmittel',kind:'expense',parent_id:10},
+    {id:10,name:'Einkauf',kind:'expense',parent_id:null},
+    {id:12,name:'Haushaltsartikel',kind:'expense',parent_id:10},
+    {id:13,name:'Bio',kind:'expense',parent_id:11},
+    {id:21,name:'Lebensmittel',kind:'expense',parent_id:20},
+    {id:20,name:'Reise',kind:'expense',parent_id:null},
+    {id:31,name:'Einkauf',kind:'income',parent_id:null}
+  ]});
+  const options=categoryPathOptions(categories).filter(c=>c.kind==='expense');
+  assert.equal(options.find(c=>c.id===13).name,'Einkauf / Lebensmittel / Bio');
+  assert.equal(categories.find(c=>c.id===13).name,'Bio','must not mutate received master data');
+  assert.deepEqual(rankSuggestions(options,'Einkauf').map(x=>x.id),[10,12,11,13]);
+  assert.deepEqual(rankSuggestions(options,'Haushaltsartikel').map(x=>x.id),[12]);
+  assert.deepEqual(rankSuggestions(options,'Lebensmittel').map(x=>x.id),[11,21,13]);
+  assert.equal(exactSuggestion(options,'Lebensmittel'),undefined,'same leaf under different parents is ambiguous');
+  assert.equal(exactSuggestion(options,'Einkauf / Lebensmittel').id,11);
+  assert.equal(exactSuggestion(options,'Haushaltsartikel').id,12);
+  assert.equal(exactSuggestion(options,'Bio').id,13);
+  assert.equal(exactSuggestion(options,'Einkauf / Haushalts'),undefined);
+  const recent=suggestionGroups(options,'',new Map([[13,99]]));
+  assert.equal(recent.recent[0].name,'Einkauf / Lebensmittel / Bio');
+  assert.equal(new Set([...recent.recent,...recent.others].map(x=>x.id)).size,options.length);
+  const selected=exactSuggestion(options,'Einkauf / Lebensmittel');
+  const draft=validateRemoteDraft({kind:'expense',date:'2026-12-23',account_id:1,category_id:selected.id,amount_minor:1299,payee_title:'Test',note:''},
+    [{id:1,active:true,decimals:2}],categories);
+  assert.equal(draft.category_id,11,'send child ID, never the parent ID');
+  assert.ok(!('category_name' in draft));
+});
+test('category paths remain usable for legacy, missing and cyclic parent links',()=>{
+  const rows=[
+    {id:1,name:'Flat',kind:'expense'},
+    {id:2,name:'Missing',kind:'expense',parentId:99},
+    {id:3,name:'Cycle A',kind:'expense',parentId:4},
+    {id:4,name:'Cycle B',kind:'expense',parentId:3},
+    {id:5,name:'Self',kind:'expense',parentId:5},
+    {id:6,name:'Child',kind:'expense',parentId:2},
+    {id:7,name:'Legacy root',kind:'income'},
+    {id:8,name:'Legacy child',kind:'expense',parentId:7}
+  ];
+  const options=categoryPathOptions(rows);
+  assert.deepEqual(options.map(x=>x.name),['Flat','Missing','Cycle A','Cycle B','Self','Missing / Child','Legacy root','Legacy root / Legacy child']);
+  assert.deepEqual(rankSuggestions(options,'Missing').map(x=>x.id),[2,6]);
+  assert.equal(exactSuggestion(options,'Flat').id,1);
+});
+test('remote booking and rule dialogs both preserve full category paths including edits',()=>{
+  const main=read('src/main.ts');
+  assert.equal((main.match(/const categoryChoices=categoryPathOptions\(remote\.categories\)/g)||[]).length,2);
+  assert.match(main,/categoryChoices\.find\(c=>c\.id===booking\?\.categoryId\)\?\.name/);
+  assert.match(main,/categoryChoices\.find\(c=>c\.id===rule\?\.categoryId\)\?\.name/);
+  assert.match(main,/\(\)=>categoryChoices\.filter\(c=>c\.kind===selectKind\.value\)/);
+  assert.match(main,/\(\)=>categoryChoices\.filter\(c=>c\.kind===kind\.value\)/);
 });

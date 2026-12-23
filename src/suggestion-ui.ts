@@ -5,19 +5,23 @@
 // See LICENSE for the complete license text.
 
 /** One keyboard-aware suggestion list for local and server booking/rule editors. */
-export type SuggestionOption = {id:number;name:string};
+export type SuggestionOption = {id:number;name:string;searchNames?:readonly string[]};
+const suggestionNames=(value:SuggestionOption):readonly string[]=>[value.name,...(value.searchNames??[])];
 export const suggestionKey=(value:string):string=>value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('de');
 export function rankSuggestions<T extends SuggestionOption>(
   values:readonly T[],query:string,limit=Infinity,usage?:ReadonlyMap<number,number>
 ):T[]{
   const key=suggestionKey(query);
-  return values.filter(value=>suggestionKey(value.name).includes(key))
+  const keys=(value:SuggestionOption)=>suggestionNames(value).map(suggestionKey);
+  const score=(value:SuggestionOption)=>{
+    const names=keys(value);
+    return names.includes(key)?2:names.some(name=>name.startsWith(key))?1:0;
+  };
+  return values.filter(value=>keys(value).some(name=>name.includes(key)))
     .sort((a,b)=>{
       if(key){
-        const ak=suggestionKey(a.name),bk=suggestionKey(b.name);
-        if((ak===key)!==(bk===key))return ak===key?-1:1;
-        const aPrefix=ak.startsWith(key),bPrefix=bk.startsWith(key);
-        if(aPrefix!==bPrefix)return aPrefix?-1:1;
+        const priority=score(b)-score(a);
+        if(priority)return priority;
       }
       const last=(usage?.get(b.id)??0)-(usage?.get(a.id)??0);
       return last||a.name.localeCompare(b.name,'de')||a.id-b.id;
@@ -49,11 +53,12 @@ export function suggestionGroups<T extends SuggestionOption>(
   return{recent,others,searching:false};
 }
 /** A typed category may be resolved without a tap only if its actual name is
- * an unambiguous exact match, not a prefix or accent-folded lookalike. */
+ * an unambiguous exact match (full path or leaf name), not a prefix or
+ * accent-folded lookalike. */
 export function exactSuggestion<T extends SuggestionOption>(values:readonly T[],query:string):T|undefined{
   const key=query.trim().normalize('NFC').toLocaleLowerCase('de');
   if(!key)return undefined;
-  const matches=values.filter(row=>row.name.trim().normalize('NFC').toLocaleLowerCase('de')===key);
+  const matches=values.filter(row=>suggestionNames(row).some(name=>name.trim().normalize('NFC').toLocaleLowerCase('de')===key));
   return matches.length===1?matches[0]:undefined;
 }
 export function suggestionMenuHtml<T extends SuggestionOption>(

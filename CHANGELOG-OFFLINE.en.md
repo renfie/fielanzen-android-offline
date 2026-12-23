@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.13 (23 December 2026) – Subcategories in booking pickers
+- Display full server category paths (e.g. Shopping / Groceries) rather than isolated names, including deeper nested categories.
+- Search by parent, leaf or complete path; each parent and descendant remains separately selectable, and ambiguous names require explicit selection.
+- Recently used categories, alphabetical list and existing selections when editing show full paths. Applies to server bookings and recurring rules.
+- Category IDs and booking-kind validation unchanged; no Dashboard, API, SQLite or backup changes. The flat local category structure remains unchanged. Version 0.2.13, versionCode 21300; [release notes](docs/releases/v0.2.13.md).
+
 ## 0.2.12 (23 December 2026) – Complete booking pickers and navigation
 - Tap Bookings again in the bottom navigation to return to the page heading and new-booking action; preserve filters, search and loaded pages.
 - Scrollable full category/payee lists in local and server booking and rule dialogs, without the previous 7/8-item cap. Search covers all entries.

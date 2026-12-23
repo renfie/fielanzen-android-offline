@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.13 (23.12.2026) – Unterkategorien in der Buchungsauswahl
+- Serverkategorien mit vollständigem Hierarchiepfad (z. B. Einkauf / Lebensmittel) statt isolierter Namen anzeigen; auch tiefer verschachtelte Unterkategorien bleiben auffindbar.
+- Suche nach Ober-, Unterkategorie oder vollständigem Pfad; Oberkategorien und ihre Unterkategorien bleiben einzeln auswählbar, mehrdeutige Namen erfordern eine bewusste Auswahl.
+- Zuletzt verwendete Kategorien, alphabetische Liste und bestehende Auswahl bei Bearbeitung zeigen den vollständigen Pfad. Gilt für Serverbuchungen und Wiederholungsregeln.
+- Unveränderte Kategorie-IDs und Buchungsartprüfung; keine Dashboard-, API-, SQLite- oder Sicherungsänderungen. Die lokale flache Kategorienstruktur bleibt unverändert. Version 0.2.13, versionCode 21300; [Release Notes](docs/releases/v0.2.13.md).
+
 ## 0.2.12 (23.12.2026) – Vollständige Buchungsauswahl und Navigation
 - Erneuter Tipp auf „Buchungen“ in der unteren Navigation scrollt zur Seitenüberschrift und zur neuen Buchung. Filter, Suche und geladene Buchungen bleiben erhalten.
 - Kategorien und Empfänger in lokalen und Server-Buchungs-/Regeldialogen vollständig scrollbar, ohne die bisherige 7-/8-Einträge-Grenze. Suchbegriff filtert alle Einträge.

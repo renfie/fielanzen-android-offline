@@ -23,3 +23,29 @@ export function categorySuggestions(categories:Category[],kind:CategoryKind,sear
     })
     .slice(0,Math.max(0,limit));
 }
+
+/** Server categories retain their IDs and kind. Construct display paths from the
+ * supplied parent links (including ancestors of a different kind in legacy
+ * imports), never guess hierarchy from names or create new master data. */
+export function categoryPathOptions<T extends {id:number;name:string;kind:CategoryKind;parentId?:number|null}>(
+  categories:readonly T[]
+):Array<T & {searchNames:readonly string[]}>{
+  const byId=new Map(categories.map(c=>[c.id,c]));
+  return categories.map(category=>{
+    const names=[category.name];
+    const seen=new Set([category.id]);
+    let parentId=category.parentId;
+    while(parentId!=null){
+      const parent=byId.get(parentId);
+      if(!parent)break; // Older/incomplete responses: keep the known path.
+      if(seen.has(parent.id)){
+        // Invalid cycle: keep the original label rather than a fictitious path.
+        return {...category,searchNames:[category.name]};
+      }
+      seen.add(parent.id);
+      names.unshift(parent.name);
+      parentId=parent.parentId;
+    }
+    return {...category,name:names.join(' / '),searchNames:[category.name]};
+  });
+}

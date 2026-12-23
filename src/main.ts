@@ -20,8 +20,8 @@ import {checkRecurring} from './recurring.js';
 import type {Booking, BookingInput, BookingType, CategoryKind, Snapshot,ImportReport,ImportGap} from './types.js';
 import {accountBalance, checkBooking, defaultAutoBackup, emptySnapshot, formatEuro, parseEuro, parseSignedEuro} from './types.js';
 import {bookingTotals,calculateBalances,exportBookingsCsv,inspectSnapshot,inventoryAsText,monthOffset,monthlyTrend} from './analysis.js';
-import {filterManagedCategories} from './category-ui.js';
-import {attachDialogSuggestions,latestSuggestionUsage,suggestionMenuHtml,exactSuggestion} from './suggestion-ui.js';
+import {filterManagedCategories,categoryPathOptions} from './category-ui.js';
+import {attachDialogSuggestions,latestSuggestionUsage,suggestionMenuHtml,exactSuggestion,type SuggestionOption} from './suggestion-ui.js';
 import {planAccountReconciliation} from './reconcile.js';
 import {reconciliationPreview,parseReconciliationAmount,formatReconciliationInput,makeReconciliationPending,
   isReconciliationPending,parseReconciliationResult,canReconcile} from './server-reconciliation.js';
@@ -50,7 +50,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.12';
+export const APP_VERSION='0.2.13';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1153,7 +1153,7 @@ function remoteDefaultAccount():number|null{
   try {const raw=localStorage.getItem('fielanzen-server-default:'+remote.server);const id=Number(raw);return raw&&remote.accounts.some(a=>a.id===id&&a.active)?id:null;}
   catch {return null;}
 }
-function remotePicker(dlg:HTMLDialogElement, id:string, menuId:string, items:()=>Array<{id:number;name:string}>, category=false):void{
+function remotePicker(dlg:HTMLDialogElement, id:string, menuId:string, items:()=>SuggestionOption[], category=false):void{
   const field=dlg.querySelector<HTMLInputElement>('#'+id)!;
   const menu=dlg.querySelector<HTMLDivElement>('#'+menuId)!;
   const hidden=category?dlg.querySelector<HTMLInputElement>('#srv-category'):null;
@@ -1353,6 +1353,7 @@ function serverCreateDialog(booking?:RemoteBooking):void{
   if(!serverMode||!remote.session?.canWrite||remote.pending||serverWriteBusy){remote.error='Der Server erlaubt gerade keine neue Schreiboperation.';render();return;}
   const source=remote.accounts.find(a=>a.id===booking?.accountId)??remote.accounts.find(a=>a.id===remoteDefaultAccount())??remote.accounts.find(a=>a.active);
   const kind=booking?.kind??'expense';
+  const categoryChoices=categoryPathOptions(remote.categories);
   const fields=`<p class="muted small">Diese Buchung wird ausschließlich auf ${esc(remote.server)} geschrieben; die lokale SQLite-Datenbank bleibt unverändert.</p>
     ${booking&&(booking.isRecurring||booking.isRuleMatched)?`<p class="muted small">${esc(uiEnglish()?'Only this individual booking is edited. The recurring rule is not sent.':'Nur diese einzelne Buchung wird bearbeitet. Die Wiederholungsregel wird nicht mitgesendet.')}</p>`:''}
     <div class="form-grid"><label class="field">Art<select id="srv-kind"><option value="expense" ${kind==='expense'?'selected':''}>Ausgabe</option><option value="income" ${kind==='income'?'selected':''}>Einnahme</option><option value="transfer" ${kind==='transfer'?'selected':''}>Umbuchung</option></select></label>
@@ -1360,7 +1361,7 @@ function serverCreateDialog(booking?:RemoteBooking):void{
     <label class="field">Quellkonto<select id="srv-account">${remote.accounts.filter(a=>a.active).map(a=>option(a.id,a.name,booking?.accountId??source?.id)).join('')}</select></label>
     <label class="field" id="srv-target-field">Zielkonto bei Umbuchung<select id="srv-destination"><option value="0">– Kein Zielkonto –</option>${remote.accounts.filter(a=>a.active).map(a=>option(a.id,a.name,booking?.toAccountId)).join('')}</select></label>
     <div class="field server-search-field" id="srv-category-section"><label for="srv-category-search">Kategorie</label>
-      <div class="category-picker"><input id="srv-category-search" class="category-query" type="search" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Kategorie suchen" value="${esc(remote.categories.find(c=>c.id===booking?.categoryId)?.name??'')}">
+      <div class="category-picker"><input id="srv-category-search" class="category-query" type="search" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Kategorie suchen" value="${esc(categoryChoices.find(c=>c.id===booking?.categoryId)?.name??'')}">
       <input type="hidden" id="srv-category" value="${booking?.categoryId??0}"><div id="srv-category-menu" class="category-menu" hidden></div></div>
       <span class="field-help">Pfeil: alle Einträge. Oder suchen und passend auswählen.</span></div>
     <label class="field">Datum<input type="date" id="srv-date" required value="${booking?.date??today()}"></label>
@@ -1379,7 +1380,7 @@ function serverCreateDialog(booking?:RemoteBooking):void{
   const selectKind=dlg.querySelector<HTMLSelectElement>('#srv-kind')!;
   const selectCategory=dlg.querySelector<HTMLInputElement>('#srv-category')!;
   const categoryQuery=dlg.querySelector<HTMLInputElement>('#srv-category-search')!;
-  remotePicker(dlg,'srv-category-search','srv-category-menu',()=>remote.categories.filter(c=>c.kind===selectKind.value).map(c=>({id:c.id,name:c.name})),true);
+  remotePicker(dlg,'srv-category-search','srv-category-menu',()=>categoryChoices.filter(c=>c.kind===selectKind.value),true);
   remotePicker(dlg,'srv-payee','srv-payee-menu',()=>remote.payees.map(p=>({id:p.id,name:p.name})));
   const selectTarget=dlg.querySelector<HTMLSelectElement>('#srv-destination')!;
   function syncKind():void{
@@ -1430,6 +1431,7 @@ function serverRecurringDialog(rule?:ServerRecurringRule):void{
   const selected=remote.accounts.find(a=>a.id===rule?.accountId)??remote.accounts.find(a=>a.id===remoteDefaultAccount())??remote.accounts.find(a=>a.active);
   if(!selected){remote.recurringError='Kein aktives Serverkonto vorhanden.';render();return;}
   const choice=(value:string,current:string):string=>value===current?'selected':'';
+  const categoryChoices=categoryPathOptions(remote.categories);
   const form=`<p class="muted small">Diese Regel wird ausschließlich auf dem Dashboard-Server gespeichert. Neue und bearbeitete Regeln werden zunächst pausiert und müssen anschließend bewusst aktiviert werden.</p>
     <label class="field">Regelname<input id="srv-rec-title" maxlength="160" required value="${esc(rule?.title??'')}" placeholder="z. B. Miete"></label>
     <div class="form-grid"><label class="field">Buchungsart<select id="srv-rec-kind">
@@ -1443,7 +1445,7 @@ function serverRecurringDialog(rule?:ServerRecurringRule):void{
         ${remote.accounts.filter(a=>a.active).map(a=>option(a.id,a.name,rule?.toAccountId)).join('')}</select></label></div>
     <div class="field server-search-field" id="srv-rec-category-group"><label for="srv-category-search">Kategorie</label>
       <div class="category-picker"><input id="srv-category-search" class="category-query" type="search" autocomplete="off" placeholder="Kategorie suchen" aria-expanded="false"
-        value="${esc(remote.categories.find(c=>c.id===rule?.categoryId)?.name??'')}">
+        value="${esc(categoryChoices.find(c=>c.id===rule?.categoryId)?.name??'')}">
         <input type="hidden" id="srv-category" value="${rule?.categoryId??0}"><div id="srv-category-menu" class="category-menu" hidden></div></div></div>
     <div class="field server-search-field" id="srv-rec-payee-group"><label for="srv-payee">Empfänger / Zahler</label>
       <div class="payee-picker"><input id="srv-payee" maxlength="100" value="${esc(rule?.payeeTitle??'')}" placeholder="Empfänger suchen oder neu eintragen" autocomplete="off">
@@ -1481,7 +1483,7 @@ function serverRecurringDialog(rule?:ServerRecurringRule):void{
   const monthday=dlg.querySelector<HTMLInputElement>('#srv-rec-monthday')!;
   const start=dlg.querySelector<HTMLInputElement>('#srv-rec-start')!;
   remotePicker(dlg,'srv-category-search','srv-category-menu',
-    ()=>remote.categories.filter(c=>c.kind===kind.value).map(c=>({id:c.id,name:c.name})),true);
+    ()=>categoryChoices.filter(c=>c.kind===kind.value),true);
   remotePicker(dlg,'srv-payee','srv-payee-menu',()=>remote.payees.map(p=>({id:p.id,name:p.name})));
   const sync=()=>{
     dlg.querySelector<HTMLElement>('#srv-rec-target-group')!.classList.toggle('hide',kind.value!=='transfer');

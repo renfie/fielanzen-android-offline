@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.12` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.13` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -157,6 +157,10 @@ Unter **Mehr → Einstellungen → Konten / Kategorien / Empfänger** besitzen a
 Beim Bearbeiten einer einzelnen, aus einer Wiederholungsregel erzeugten oder ihr zugeordneten Buchung sendet die App ausschließlich `PUT /api/mobile/v1/bookings/{id}` mit der aktuellen Buchungsrevision und einer UUID. Die Regel selbst wird nicht geändert. Ob der Server diese Änderung annimmt, hängt von seiner Mobile-API ab: Ältere Dashboard-Versionen können noch HTTP 409 mit dem Hinweis auf die Weboberfläche zurückgeben. Die entsprechende Serverfreigabe muss separat im Dashboard-Projekt umgesetzt und installiert werden.
 
 Eine eindeutige JSON-Ablehnung (HTTP 400/401/403/404/409/412/422/428) beim ersten Senden einer Buchung gibt den verschlüsselt gespeicherten Auftrag frei und zeigt den konkreten Serverfehler an. Bei Netzwerk-/TLS-Fehler, Timeout, Rate-Limit, 5xx, unklarer Antwort oder einer Ablehnung eines bereits offenen Auftrags bleibt die Sicherheitssperre bestehen. Der ursprüngliche Auftrag kann ausschließlich mit seiner UUID erneut geprüft werden; nach manueller Prüfung im Dashboard kann er freigegeben werden. Auch eine erfolgreiche HTTP-Antwort muss eine passende Buchungsbestätigung enthalten. Konten, lokale Daten, Backups und Regel-API bleiben unverändert. [Release Notes](docs/releases/v0.2.11.md).
+
+## Kategorien und Unterkategorien (0.2.13)
+
+Im Servermodus zeigt die scrollbare Kategorieauswahl jetzt die vollständige Hierarchie an, etwa **Einkauf / Lebensmittel** oder **Einkauf / Haushaltsartikel**. Die Suche nach „Einkauf“ findet sowohl die Oberkategorie als auch alle zugehörigen Unterkategorien; nach „Lebensmittel“ kann ebenfalls direkt gesucht werden. Jede Kategorie ist separat auswählbar. Bei gleichen Unterkategorienamen unter verschiedenen Oberkategorien muss die passende Kategorie bewusst ausgewählt werden. Die zuletzt gebuchten Kategorien erscheinen mit ihrem vollständigen Pfad. Dies gilt für neue und bearbeitete Buchungen sowie Wiederholungsregeln, ohne Änderung der gespeicherten Kategorie-IDs. Im reinen Offline-Modus bleibt die bisherige flache lokale Kategorienstruktur unverändert. [Release Notes](docs/releases/v0.2.13.md).
 
 ## Vollständige Buchungsauswahl (0.2.12)
 
