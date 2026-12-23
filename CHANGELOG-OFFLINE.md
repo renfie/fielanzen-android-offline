@@ -2,6 +2,14 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.12 (23.12.2026) – Vollständige Buchungsauswahl und Navigation
+- Erneuter Tipp auf „Buchungen“ in der unteren Navigation scrollt zur Seitenüberschrift und zur neuen Buchung. Filter, Suche und geladene Buchungen bleiben erhalten.
+- Kategorien und Empfänger in lokalen und Server-Buchungs-/Regeldialogen vollständig scrollbar, ohne die bisherige 7-/8-Einträge-Grenze. Suchbegriff filtert alle Einträge.
+- Separater 44px Auswahlpfeil öffnet alle Einträge ohne Bildschirmtastatur; kompakte, tastaturgerechte Vorschläge beim Tippen.
+- Bis zu fünf zuletzt gebuchte Kategorien bzw. Empfänger zuerst, übrige alphabetisch und ohne Duplikate. Server-Reihenfolge basiert auf geladenen Buchungen; alle geladenen Stammdaten sind auswählbar.
+- Eindeutige exakte Kategorieeingabe wird übernommen; Teiltreffer müssen gewählt werden. Neue Empfänger und explizite lokale Kategorieanlage bleiben möglich.
+- Keine Änderung am Dashboard, Datenbankschema oder Sicherungsformat. Version 0.2.12, versionCode 21200; [Release Notes](docs/releases/v0.2.12.md).
+
 ## 0.2.11 (17.12.2026) – Eindeutige Ablehnungen von Serverbuchungen
 - Bearbeitung einer einzelnen mit einer Wiederholungsregel verknüpften Buchung erläutert; ausschließlich Buchungs-API, keine Regeländerung.
 - Konkrete JSON-Serverfehler bei Buchungen anzeigen, insbesondere HTTP 409 statt fälschlich pauschal abgelaufener Revision.

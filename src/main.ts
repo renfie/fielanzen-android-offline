@@ -19,9 +19,9 @@ import type {RecurringInput,RecurringRule,Frequency} from './recurring.js';
 import {checkRecurring} from './recurring.js';
 import type {Booking, BookingInput, BookingType, CategoryKind, Snapshot,ImportReport,ImportGap} from './types.js';
 import {accountBalance, checkBooking, defaultAutoBackup, emptySnapshot, formatEuro, parseEuro, parseSignedEuro} from './types.js';
-import {bookingTotals,calculateBalances,exportBookingsCsv,inspectSnapshot,inventoryAsText,lastPayeeUsage,monthOffset,monthlyTrend} from './analysis.js';
-import {categorySuggestions, filterManagedCategories} from './category-ui.js';
-import {attachDialogSuggestions,rankSuggestions,suggestionKey} from './suggestion-ui.js';
+import {bookingTotals,calculateBalances,exportBookingsCsv,inspectSnapshot,inventoryAsText,monthOffset,monthlyTrend} from './analysis.js';
+import {filterManagedCategories} from './category-ui.js';
+import {attachDialogSuggestions,latestSuggestionUsage,suggestionMenuHtml,exactSuggestion} from './suggestion-ui.js';
 import {planAccountReconciliation} from './reconcile.js';
 import {reconciliationPreview,parseReconciliationAmount,formatReconciliationInput,makeReconciliationPending,
   isReconciliationPending,parseReconciliationResult,canReconcile} from './server-reconciliation.js';
@@ -50,7 +50,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.11';
+export const APP_VERSION='0.2.12';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -559,7 +559,7 @@ function categoryPickerHtml(prefix:'book'|'rule', kind:CategoryKind, selectedId?
     <div class="category-picker"><input id="${prefix}-category-search" class="category-query" type="search" maxlength="100" placeholder="Kategorie suchen oder neu anlegen" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${prefix}-category-menu" value="${esc(cat?.name??'')}">
     <input type="hidden" id="${prefix}-category" value="${cat?.id??''}">
     <div id="${prefix}-category-menu" class="category-menu" role="listbox" hidden></div></div>
-    <span class="field-help">Auswählen oder Namen eingeben und „Neue Kategorie anlegen“ wählen.</span></div>`;
+    <span class="field-help">Pfeil: alle Einträge. Oder suchen und auswählen; neue Kategorie ausdrücklich anlegen.</span></div>`;
 }
 function recurringTypeFields(type:BookingType,selectedCategory?:number|null,selectedAccount?:number|null):string {
   return type==='transfer'?`<label class="field">Zielkonto<select id="rule-other"><option value="">Bitte wählen</option>${state.accounts.map(a=>option(a.id,a.name,selectedAccount)).join('')}</select></label>`:
@@ -574,25 +574,31 @@ function setupPayeePicker(dlg:HTMLDialogElement,prefix:'book'|'rule'):void {
   const menu=dlg.querySelector<HTMLDivElement>(`#${prefix}-known-payees-menu`);
   if(!payee||!menu)return;
   const picker=attachDialogSuggestions(dlg,payee,menu);
-  const usage=lastPayeeUsage(state.bookings);
-  const populate=(showAll=false)=>{
-    const matches=rankSuggestions(state.payees,showAll?'':payee.value,8,usage);
-    menu.innerHTML=matches.map(p=>`<button type="button" role="option" class="payee-suggestion" data-payee-id="${p.id}">${esc(p.name)}</button>`).join('');
-    picker.open();
+  const usage=latestSuggestionUsage(state.bookings,b=>b.payeeId);
+  const populate=(showAll=false,browse=false)=>{
+    menu.innerHTML=suggestionMenuHtml(state.payees,showAll?'':payee.value,usage,p=>
+      `<button type="button" role="option" class="payee-suggestion" data-payee-id="${p.id}">${esc(p.name)}</button>`,uiEnglish());
+    picker.open(browse);
   };
+  picker.bindBrowse(()=>populate(true,true));
   let modified=false;
   payee.addEventListener('focus',()=>{modified=false;if(payee.value)payee.select();populate(true);});
-  payee.addEventListener('click',()=>{if(!modified&&payee.value)payee.select();populate(true);});
+  payee.addEventListener('click',()=>{if(!modified&&payee.value)payee.select();populate(!modified);});
   payee.addEventListener('input',()=>{modified=true;populate();});
   payee.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!menu.hidden){e.preventDefault();picker.close();}
-    if(e.key==='Enter'&&!menu.hidden){e.preventDefault();menu.querySelector<HTMLButtonElement>('[data-payee-id]')?.click();}
+    if(e.key==='Enter'&&!menu.hidden){
+      e.preventDefault();
+      const match=exactSuggestion(state.payees,payee.value);
+      if(match){payee.value=match.name;modified=false;picker.close();}
+      else if(modified&&menu.querySelector('[data-payee-id]'))menu.querySelector<HTMLButtonElement>('[data-payee-id]')?.click();
+      else picker.close();
+    }
   });
   menu.addEventListener('click',e=>{
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-payee-id]');
     if(!button)return;
     const p=state.payees.find(x=>x.id===Number(button.dataset.payeeId));
-    if(p){payee.value=p.name;modified=false;picker.close();payee.focus({preventScroll:true});}
+    if(p){payee.value=p.name;modified=false;picker.close();}
   });
 }
 function setupCategoryPicker(dlg:HTMLDialogElement,prefix:'book'|'rule'):void {
@@ -601,47 +607,39 @@ function setupCategoryPicker(dlg:HTMLDialogElement,prefix:'book'|'rule'):void {
   const menu=dlg.querySelector<HTMLDivElement>(`#${prefix}-category-menu`);
   if(!input||!selected||!menu)return;
   const kind=input.closest<HTMLElement>('[data-category-kind]')?.dataset.categoryKind as CategoryKind;
-  const usage=new Map<number,number>();
-  for(const b of state.bookings)if(b.categoryId!==null)usage.set(b.categoryId,(usage.get(b.categoryId)??0)+1);
+  const usage=latestSuggestionUsage(state.bookings,b=>b.categoryId);
+  const options=()=>state.categories.filter(c=>c.kind===kind);
   const picker=attachDialogSuggestions(dlg,input,menu);
-  let focusedIndex=-1;
-  const close=()=>{picker.close();focusedIndex=-1;};
-  const populate=(showAll=false)=>{
-    const query=input.value.trim();
-    const suggestions=categorySuggestions(state.categories,kind,showAll?'':query,usage,8);
-    const exact=state.categories.some(c=>c.kind===kind&&c.name.toLocaleLowerCase('de')===query.toLocaleLowerCase('de'));
-    menu.innerHTML=suggestions.map(c=>`<button type="button" role="option" class="category-suggestion" data-category-id="${c.id}">${esc(c.name)}<small>${usage.get(c.id)??0} Buchungen</small></button>`).join('')+
+  const populate=(showAll=false,browse=false)=>{
+    const query=showAll?'':input.value.trim();
+    const exact=options().some(c=>c.name.trim().toLocaleLowerCase('de')===query.toLocaleLowerCase('de'));
+    menu.innerHTML=suggestionMenuHtml(options(),query,usage,c=>
+      `<button type="button" role="option" class="category-suggestion" data-category-id="${c.id}">${esc(c.name)}</button>`,uiEnglish())+
       (query.length>0&&query.length<=100&&!exact?`<button type="button" class="category-suggestion category-create" data-category-create="1">+ Neue Kategorie „${esc(query)}“ anlegen</button>`:'');
-    picker.open();focusedIndex=-1;
+    picker.open(browse);
   };
+  let modified=false;
   const choose=(id:number)=>{
     const c=state.categories.find(x=>x.id===id&&x.kind===kind);
     if(!c)return;
-    selected.value=String(c.id);input.value=c.name;input.focus();close();
+    selected.value=String(c.id);input.value=c.name;modified=false;picker.close();
   };
-  let modified=false;
+  picker.bindBrowse(()=>populate(true,true));
   input.addEventListener('focus',()=>{modified=false;if(selected.value&&input.value)input.select();populate(true);});
-  input.addEventListener('click',()=>{if(!modified&&selected.value&&input.value)input.select();populate(true);});
-  input.addEventListener('input',()=>{modified=true;selected.value='';populate();});
-  input.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){if(!menu.hidden){e.stopPropagation();e.preventDefault();close();}return;}
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-      e.preventDefault();if(menu.hidden)populate();
-      const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('button'));
-      if(!buttons.length)return;
-      focusedIndex=(focusedIndex+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
-      buttons[focusedIndex]?.focus();
-    }else if(e.key==='Enter'&&!menu.hidden){
-      const exact=state.categories.find(c=>c.kind===kind&&c.name.toLocaleLowerCase('de')===input.value.trim().toLocaleLowerCase('de'));
-      if(exact){e.preventDefault();choose(exact.id);}
-    }
+  input.addEventListener('click',()=>{if(!modified&&selected.value&&input.value)input.select();populate(!modified);});
+  input.addEventListener('input',()=>{
+    modified=true;
+    const match=exactSuggestion(options(),input.value);
+    selected.value=match?String(match.id):'';
+    populate();
   });
-  menu.addEventListener('keydown',e=>{
-    const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('button'));
-    const current=buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if(e.key==='Escape'){e.preventDefault();close();input.focus();}
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-      e.preventDefault();buttons[(current+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!menu.hidden){
+      e.preventDefault();
+      const exact=exactSuggestion(options(),input.value);
+      if(exact){choose(exact.id);return;}
+      const matches=menu.querySelectorAll<HTMLButtonElement>('[data-category-id]');
+      if(modified&&matches.length===1)matches[0]?.click();
     }
   });
   menu.addEventListener('click',async e=>{
@@ -663,7 +661,6 @@ function setupCategoryPicker(dlg:HTMLDialogElement,prefix:'book'|'rule'):void {
       }catch(error){const err=dlg.querySelector<HTMLElement>('#dialog-error');if(err){err.className='error';err.textContent=String(error);}}finally{button.disabled=false;}
     }
   });
-  dlg.addEventListener('click',e=>{if(!(e.target as HTMLElement).closest('.category-picker'))close();});
 }
 
 function ruleDialog(rule?:RecurringRule):void {
@@ -687,6 +684,7 @@ function ruleDialog(rule?:RecurringRule):void {
     const kind=txt('rule-type') as BookingType;
     const otherId=kind==='transfer'?Number(txt('rule-other'))||null:null;
     const categoryId=kind==='transfer'?null:Number(txt('rule-category'))||null;
+    if(kind!=='transfer'&&txt('rule-category-search').trim()&&!categoryId)throw new Error('Bitte die Kategorie aus der Vorschlagsliste auswählen.');
     const startOn=txt('rule-start');
     const input:RecurringInput={title:txt('rule-title').trim(),type:kind,
       accountId:Number(txt('rule-account')),otherAccountId:otherId,categoryId,
@@ -1160,37 +1158,48 @@ function remotePicker(dlg:HTMLDialogElement, id:string, menuId:string, items:()=
   const menu=dlg.querySelector<HTMLDivElement>('#'+menuId)!;
   const hidden=category?dlg.querySelector<HTMLInputElement>('#srv-category'):null;
   const picker=attachDialogSuggestions(dlg,field,menu);
-  const close=()=>picker.close();
-  // Suggest recently used values first, rather than an alphabetical list starting at A.
-  // Only remote API data are used; no local ledger is read in server mode.
-  const usage=new Map<number,number>();
-  const payeesByName=new Map(remote.payees.map(p=>[suggestionKey(p.name),p.id]));
-  for(const booking of remote.bookings){
-    const itemId=category?(booking.categoryId??0):(payeesByName.get(suggestionKey(booking.payeeTitle??''))??0);
-    if(itemId)usage.set(itemId,(usage.get(itemId)??0)+1);
+  // Only the loaded remote API bookings are used for recency. Master-data
+  // choices themselves are complete; no local ledger or extra API call.
+  const key=(name:string)=>name.trim().normalize('NFC').toLocaleLowerCase('de');
+  const payeesByName=new Map<string,number>();
+  for(const payee of remote.payees){
+    const name=key(payee.name);
+    payeesByName.set(name,payeesByName.has(name)?0:payee.id);
   }
-  const renderMatches=(showAll=false)=>{
+  const usage=latestSuggestionUsage(remote.bookings,b=>category?b.categoryId:payeesByName.get(key(b.payeeTitle??'')));
+  const renderMatches=(showAll=false,browse=false)=>{
     const query=showAll?'':field.value;
-    const filtered=rankSuggestions(items(),query,7,usage);
-    menu.innerHTML=filtered.map(x=>`<button type="button" role="option" class="category-suggestion" data-remote-choice="${x.id}">${esc(x.name)}</button>`).join('');
-    picker.open();
+    menu.innerHTML=suggestionMenuHtml(items(),query,usage,x=>
+      `<button type="button" role="option" class="category-suggestion" data-remote-choice="${x.id}">${esc(x.name)}</button>`,uiEnglish());
+    picker.open(browse);
   };
+  picker.bindBrowse(()=>renderMatches(true,true));
   let modified=false;
+  const choose=(row:{id:number;name:string})=>{
+    field.value=row.name;if(hidden)hidden.value=String(row.id);modified=false;picker.close();
+  };
   field.addEventListener('focus',()=>{modified=false;if(field.value)field.select();renderMatches(true);});
-  field.addEventListener('click',()=>{if(!modified&&field.value)field.select();renderMatches(true);});
-  field.addEventListener('input',()=>{modified=true;if(hidden)hidden.value='';renderMatches();});
+  field.addEventListener('click',()=>{if(!modified&&field.value)field.select();renderMatches(!modified);});
+  field.addEventListener('input',()=>{
+    modified=true;
+    if(hidden){const exact=exactSuggestion(items(),field.value);hidden.value=exact?String(exact.id):'';}
+    renderMatches();
+  });
   field.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!menu.hidden){e.preventDefault();close();return;}
     if(e.key==='Enter'&&!menu.hidden){
       e.preventDefault();
-      menu.querySelector<HTMLButtonElement>('[data-remote-choice]')?.click();
+      const exact=exactSuggestion(items(),field.value);
+      if(exact){choose(exact);return;}
+      const matches=menu.querySelectorAll<HTMLButtonElement>('[data-remote-choice]');
+      if(modified&&matches.length&&(!category||matches.length===1))matches[0]?.click();
+      else if(!category)picker.close();
     }
   });
   menu.addEventListener('click',e=>{
     const btn=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-remote-choice]');
     if(!btn)return;
     const row=items().find(x=>x.id===Number(btn.dataset.remoteChoice));
-    if(row){field.value=row.name;if(hidden)hidden.value=String(row.id);modified=false;close();field.focus({preventScroll:true});}
+    if(row)choose(row);
   });
 }
 /** Server-only master-data forms. Never call local Storage or use browser
@@ -1353,7 +1362,7 @@ function serverCreateDialog(booking?:RemoteBooking):void{
     <div class="field server-search-field" id="srv-category-section"><label for="srv-category-search">Kategorie</label>
       <div class="category-picker"><input id="srv-category-search" class="category-query" type="search" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Kategorie suchen" value="${esc(remote.categories.find(c=>c.id===booking?.categoryId)?.name??'')}">
       <input type="hidden" id="srv-category" value="${booking?.categoryId??0}"><div id="srv-category-menu" class="category-menu" hidden></div></div>
-      <span class="field-help">Passende Kategorie eingeben und aus den Vorschlägen wählen.</span></div>
+      <span class="field-help">Pfeil: alle Einträge. Oder suchen und passend auswählen.</span></div>
     <label class="field">Datum<input type="date" id="srv-date" required value="${booking?.date??today()}"></label>
     <div class="field server-search-field" id="srv-payee-section"><label for="srv-payee">Empfänger / Zahler (optional)</label>
       <div class="payee-picker"><input id="srv-payee" maxlength="100" autocomplete="off" value="${esc(booking?.payeeTitle??'')}" placeholder="Empfänger suchen oder neu eintragen" aria-expanded="false">
@@ -2154,6 +2163,7 @@ function bookingDialog(b?: Booking, clone = false): void {
     const nowType=txt('book-type') as BookingType;
     const accountId=Number(txt('book-account'));
     const second = nowType==='transfer' ? Number(txt('book-other')) : Number(txt('book-category'));
+    if(nowType!=='transfer'&&txt('book-category-search').trim()&&!second)throw new Error('Bitte die Kategorie aus der Vorschlagsliste auswählen.');
     const payeeName=txt('book-payee').trim();
     const input: BookingInput = {
       type:nowType,accountId,otherAccountId:nowType==='transfer'?(second||null):null,
@@ -2352,7 +2362,12 @@ async function click(action: string, id?: number): Promise<void> {
       homeCompare={first:current,second:calendarMonth(current,-1),currency:'EUR',account:'all',category:'all'};
       render();break;
     }
-    case 'go-bookings':view='bookings';render();break;
+    case 'go-bookings':{
+      if(view!=='bookings'){view='bookings';render();}
+      // Explicit bottom-nav navigation only. Keep the existing filters, loaded
+      // pages, and the scroll position during ordinary incremental updates.
+      window.scrollTo(0,0);break;
+    }
     case 'go-settings':view='settings';render();break;
     case 'go-data-check':view='data-check';render();break;
     case 'export-data-check':try{await downloadText(inventoryAsText(inspectSnapshot(state,today()),today()),`FieLanzen-Datenpruefung-${today()}.txt`,'text/plain;charset=utf-8');}catch(e){message=String(e);render();}break;

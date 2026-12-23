@@ -564,3 +564,27 @@ html dialog#app-privacy-cover[open]{position:fixed;inset:0;width:100%;height:100
 .master-search{margin:0 0 8px}
 .master-list-row[hidden],.master-no-results[hidden],#account-management[hidden]{display:none!important}
 .master-no-results{margin:0;padding:14px 0}
+
+/* Scrollable full booking pickers; the arrow works without the soft keyboard. */
+dialog .suggestion-combobox,
+dialog .server-search-field .suggestion-combobox{
+  display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:4px;
+  align-items:stretch;width:100%;min-width:0;
+}
+dialog .suggestion-combobox>input:not([type="hidden"]){min-width:0;width:100%;min-height:44px}
+dialog .suggestion-browse{
+  display:grid;place-items:center;min-height:44px;width:44px;padding:0;
+  border:1px solid #cfd5d8;border-radius:9px;background:#f6f7f7;color:#62512a;
+  font:700 20px/1 system-ui,sans-serif;cursor:pointer;
+}
+dialog .suggestion-browse[aria-expanded="true"]{background:#f0eadc;color:#80672d}
+dialog .keyboard-aware-menu{touch-action:pan-y;scrollbar-width:auto}
+dialog .suggestion-group{
+  padding:7px 10px 5px;color:#786435;font-size:12px;font-weight:700;
+  letter-spacing:.02em;border-bottom:1px solid #e8e4d9;
+}
+dialog .suggestion-empty{padding:10px 12px;color:#67737b;font-size:13px;font-weight:400}
+html[data-theme="dark"] dialog .suggestion-browse{background:#2c3944;color:#dbc178;border-color:#596874}
+html[data-theme="dark"] dialog .suggestion-browse[aria-expanded="true"]{background:#424031}
+html[data-theme="dark"] dialog .suggestion-group{color:#d7c18a;border-color:#44515b}
+html[data-theme="dark"] dialog .suggestion-empty{color:#c1cbd2}

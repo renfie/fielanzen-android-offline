@@ -2,6 +2,14 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.12 (23 December 2026) – Complete booking pickers and navigation
+- Tap Bookings again in the bottom navigation to return to the page heading and new-booking action; preserve filters, search and loaded pages.
+- Scrollable full category/payee lists in local and server booking and rule dialogs, without the previous 7/8-item cap. Search covers all entries.
+- Separate 44px browse arrow opens the list without the keyboard; compact keyboard-aware suggestions when typing.
+- Up to five recently booked categories/payees first, remaining entries alphabetically and without duplicates. Remote recency uses loaded bookings; all loaded master data are selectable.
+- Unambiguous exact category text is selected automatically; partial matches require a selection. New payees and explicit local category creation remain available.
+- Dashboard, database schema and backup formats unchanged. Version 0.2.12, versionCode 21200; [release notes](docs/releases/v0.2.12.md).
+
 ## 0.2.11 (17 December 2026) – Definitive server booking rejections
 - Explain individual booking edits for recurring or rule-matched transactions; use only the booking API, never modify the rule.
 - Display the specific JSON server error for bookings, especially HTTP 409 instead of incorrectly assuming a stale revision.

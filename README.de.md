@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.11` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** `0.2.12` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -157,3 +157,7 @@ Unter **Mehr → Einstellungen → Konten / Kategorien / Empfänger** besitzen a
 Beim Bearbeiten einer einzelnen, aus einer Wiederholungsregel erzeugten oder ihr zugeordneten Buchung sendet die App ausschließlich `PUT /api/mobile/v1/bookings/{id}` mit der aktuellen Buchungsrevision und einer UUID. Die Regel selbst wird nicht geändert. Ob der Server diese Änderung annimmt, hängt von seiner Mobile-API ab: Ältere Dashboard-Versionen können noch HTTP 409 mit dem Hinweis auf die Weboberfläche zurückgeben. Die entsprechende Serverfreigabe muss separat im Dashboard-Projekt umgesetzt und installiert werden.
 
 Eine eindeutige JSON-Ablehnung (HTTP 400/401/403/404/409/412/422/428) beim ersten Senden einer Buchung gibt den verschlüsselt gespeicherten Auftrag frei und zeigt den konkreten Serverfehler an. Bei Netzwerk-/TLS-Fehler, Timeout, Rate-Limit, 5xx, unklarer Antwort oder einer Ablehnung eines bereits offenen Auftrags bleibt die Sicherheitssperre bestehen. Der ursprüngliche Auftrag kann ausschließlich mit seiner UUID erneut geprüft werden; nach manueller Prüfung im Dashboard kann er freigegeben werden. Auch eine erfolgreiche HTTP-Antwort muss eine passende Buchungsbestätigung enthalten. Konten, lokale Daten, Backups und Regel-API bleiben unverändert. [Release Notes](docs/releases/v0.2.11.md).
+
+## Vollständige Buchungsauswahl (0.2.12)
+
+Ein erneuter Tipp auf **Buchungen** in der unteren Navigation bringt dich direkt nach oben zur neuen Buchung. Filter und bereits geladene Buchungen bleiben erhalten. In Buchungs- und Regeldialogen öffnet der kleine Pfeil neben Kategorie oder Empfänger die vollständige, scrollbar dargestellte Liste ohne Bildschirmtastatur. Oben stehen bis zu fünf zuletzt gebuchte Einträge, danach alle weiteren alphabetisch. Tippen filtert die vollständige Liste, nicht nur den sichtbaren Ausschnitt. Eindeutige exakte Kategorienamen werden übernommen, Teiltreffer bewusst ausgewählt. Neue Empfänger können weiterhin eingegeben und lokale Kategorien ausdrücklich angelegt werden. Im Servermodus basiert die Reihenfolge auf geladenen Buchungen; die Auswahl verwendet ausschließlich die vom Server gelieferten Stammdaten. [Release Notes](docs/releases/v0.2.12.md).

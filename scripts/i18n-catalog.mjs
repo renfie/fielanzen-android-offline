@@ -1040,6 +1040,8 @@ export const catalog = {
   "Empfänger suchen oder neu eintragen": "Search or enter a new payee",
   "Suchen oder neuen Namen eintragen": "Search or enter a new name",
   "Kategorie suchen oder neu anlegen": "Search or create a category",
+  "Pfeil: alle Einträge. Oder suchen und passend auswählen.": "Arrow: browse all entries. Or search and select a match.",
+  "Pfeil: alle Einträge. Oder suchen und auswählen; neue Kategorie ausdrücklich anlegen.": "Arrow: browse all entries. Or search and select; explicitly create a new category.",
   "Passende Kategorie eingeben und aus den Vorschlägen wählen.": "Enter a category and select it from the suggestions.",
   "Auswählen oder Namen eingeben und „Neue Kategorie anlegen“ wählen.": "Select a category or type a name and choose Create new category.",
   "Neue Kategorie anlegen": "Create new category",
