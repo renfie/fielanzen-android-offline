@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 René Fieler (RenFie)
+// See LICENSE for the complete license text.
+package de.fielanzen.offline;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Pure, provisional recognition rules. Never creates a booking. */
+final class BankNoticeRules {
+    static final String TEST_CHANNEL = "fielanzen_bank_diagnosis_v1";
+    static final long DUPLICATE_WINDOW = 5 * 60 * 1000L;
+    static final long RETENTION_MS = 7 * 24 * 60 * 60 * 1000L;
+    static final int MAX_ROWS = 30;
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    private static Pattern regex(String value) { return Pattern.compile(value, FLAGS); }
+    private static final Pattern SECURITY = regex(
+        "(?:\\b(?:tan|pin|otp|login|passwort|password|anmeldung|freigabe|authentifizierung|sicherheitscode|bestätigungscode|verification code)\\b|photo\\s*tan|mobile\\s*tan|freigeben|bestätigen|legitimier|sicherheitswarn|einmalcode|zugangsdaten|passcode|anmeldeversuch|verify|autorisier)");
+    private static final Pattern INCOME = regex("\\b(?:geldeingang|gutschrift|zahlungseingang|eingang|gutgeschrieben)\\b");
+    private static final Pattern EXPENSE = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt)\\b");
+    private static final Pattern TRANSACTION = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt|geldeingang|gutschrift|zahlungseingang|gutgeschrieben|buchung|gebucht|zahlung|umsatz|kontoumsatz|überweisung)\\b");
+    private static final Pattern NON_TRANSACTION = regex("\\b(?:kontostand|saldo|depotwert|kursalarm|kursziel|limit|verfügungsrahmen|verfügbarer betrag)\\b");
+    private static final String NUMBER = "[+\\-−]?(?:\\d{1,3}(?:[. ]\\d{3})+|\\d{1,9}),\\d{2}";
+    private static final Pattern AMOUNT = regex("(?<![\\p{L}\\d.,])(?:("+NUMBER+")\\s*(?:EUR\\b|€)|(?:EUR\\b|€)\\s*("+NUMBER+"))(?![\\d.,])");
+    private static final Pattern MERCHANT = regex("\\b(?:bei|von|an)\\s+([^\\n;]+)$");
+    private static final Pattern IBAN = regex("\\b[A-Z]{2}\\s*\\d{2}(?:\\s*[A-Z0-9]){11,30}\\b");
+    private static final Pattern LONG_DIGITS = Pattern.compile("(?<!\\d)\\d(?:[ -]?\\d){4,}(?!\\d)");
+    private static final Pattern EMAIL = regex("[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}");
+
+    static final class Result {
+        final String title, text, kind, payee, reason;
+        final Long amountMinor;
+        Result(String title,String text,String kind,String payee,Long amountMinor,String reason) {
+            this.title=title;this.text=text;this.kind=kind;this.payee=payee;this.amountMinor=amountMinor;this.reason=reason;
+        }
+    }
+    static final class Fixture {
+        final String title,text;
+        Fixture(String title,String text){this.title=title;this.text=text;}
+    }
+    static Fixture fixture(String type) {
+        switch(type){
+            case "card": case "duplicate": return new Fixture("TEST – Kartenzahlung","Kartenzahlung über 42,85 € bei REWE");
+            case "debit": return new Fixture("TEST – Lastschrift","Lastschrift über 29,99 EUR von Testanbieter");
+            case "income": return new Fixture("TEST – Geldeingang","Geldeingang über 1.250,00 EUR von Test-Arbeitgeber");
+            default: throw new IllegalArgumentException("Invalid fixture");
+        }
+    }
+    static String normalize(String value) {
+        return value==null?"":value.replace('\u00a0',' ').replace('\u202f',' ').replace("\r\n","\n").trim();
+    }
+    static String redact(String value) {
+        String text=normalize(value);
+        text=IBAN.matcher(text).replaceAll("[IBAN ausgeblendet]");
+        text=EMAIL.matcher(text).replaceAll("[E-Mail ausgeblendet]");
+        text=LONG_DIGITS.matcher(text).replaceAll("[Nummer ausgeblendet]");
+        return text.length()>800?text.substring(0,800)+"…":text;
+    }
+    static boolean sensitive(String value){return SECURITY.matcher(value).find()||NON_TRANSACTION.matcher(value).find();}
+    /** Null means discard entirely. No private/safety message is persisted. */
+    static Result inspect(String title,String text) {
+        title=normalize(title);text=normalize(text);
+        if(title.length()>1000||text.length()>2000) return null;
+        String combined=title+"\n"+text;
+        if(sensitive(combined)) return null;
+        if(!TRANSACTION.matcher(combined).find()) return null;
+        // Parse the body first. Expanded text often repeats the monetary title;
+        // two different explicit amounts are ambiguous, not a guessed booking.
+        Matcher matcher=AMOUNT.matcher(combined);
+        Long signed=null; boolean ambiguous=false;
+        while(matcher.find()){
+            String raw=matcher.group(1)!=null?matcher.group(1):matcher.group(2);
+            long amount;
+            try{amount=Long.parseLong(raw.replace("−","-").replace(".","").replace(" ","").replace(",",""));}
+            catch(NumberFormatException e){ambiguous=true;continue;}
+            if(amount==0||Math.abs(amount)>100000000000L){ambiguous=true;continue;}
+            if(signed!=null&&signed.longValue()!=amount){ambiguous=true;}
+            signed=amount;
+        }
+        boolean income=INCOME.matcher(combined).find(), expense=EXPENSE.matcher(combined).find();
+        String kind=income==expense?"unknown":income?"income":"expense";
+        // Conflicting explicit sign is another warning, not a guessed direction.
+        if(signed!=null&&signed<0&&income)kind="unknown";
+        String reason=ambiguous?"multiple_amounts":signed==null?"missing_amount":"unknown".equals(kind)?"unknown_direction":"provisional";
+        String payee="";
+        Matcher merchant=MERCHANT.matcher(text);
+        if(merchant.find()){
+            String candidate=merchant.group(1).trim().replaceFirst("[.!]$","");
+            if(candidate.length()<=100&&!AMOUNT.matcher(candidate).find())payee=redact(candidate);
+        }
+        return new Result(redact(title),redact(text),kind,payee,ambiguous||signed==null?null:Math.abs(signed),reason);
+    }
+    /** A delivery identity suppresses only an identical OS callback. Different
+     * delivery identities with matching contents remain separate diagnostics. */
+    static String hash(String... values) throws Exception {
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        for(String value:values){
+            byte[] bytes=value.getBytes(StandardCharsets.UTF_8);
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+        StringBuilder hex=new StringBuilder(64);
+        for(byte b:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",b&0xff));
+        return hex.toString();
+    }
+    static String contentFingerprint(String source,String title,String body) throws Exception {
+        return hash(source,normalize(title).toLowerCase(Locale.ROOT),normalize(body).toLowerCase(Locale.ROOT));
+    }
+    static String eventFingerprint(String source,String key,long postTime,String content) throws Exception {
+        return hash(source,key,Long.toString(postTime),content);
+    }
+    static boolean possibleDuplicate(String fingerprint,String previous,long time,long previousTime){
+        long diff=time-previousTime;
+        return fingerprint.equals(previous)&&diff>=-DUPLICATE_WINDOW&&diff<=DUPLICATE_WINDOW;
+    }
+}

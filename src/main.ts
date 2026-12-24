@@ -46,11 +46,12 @@ import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDef
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
 import {renderHistory,localHistoryReport,historyBounds,type HistoryFilter} from './history-view.js';
 import {monthFromIndex,monthIndex} from './monthly-api.js';
+import {bankNoticeSettingsHtml,mountBankNoticeSettings,refreshBankNoticeSettings} from './bank-notice-ui.js';
 import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.13';
+export const APP_VERSION='0.2.14-dev.1';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1837,6 +1838,11 @@ function render(): void {
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
+  if(view==='settings'){
+    app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSettingsHtml());
+    const bankSettings=app.querySelector<HTMLDetailsElement>('#bank-notice-settings');
+    if(bankSettings)mountBankNoticeSettings(bankSettings,()=>appUnlocked&&backgroundStamp===null&&view==='settings'&&document.visibilityState!=='hidden');
+  }
   app.querySelectorAll<HTMLDetailsElement>('details[data-master-section]').forEach(d=>{if(openMasterSections.includes(d.dataset.masterSection))d.open=true;});
   app.querySelectorAll<HTMLInputElement>('input[data-master-search]').forEach(input=>{
     input.value=masterQueries.get(input.id)??'';
@@ -2781,6 +2787,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function refreshAfterResume():void{
+  if(view==='settings'&&appUnlocked&&backgroundStamp===null)refreshBankNoticeSettings();
   // Refresh only outside an open form; the existing submit handlers reload on save.
   // Never replace controls or issue a competing server refresh while editing.
   if(storage && appUnlocked && backgroundStamp===null && !document.querySelector('dialog[open]:not(#app-privacy-cover)')){

@@ -10,6 +10,8 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
+> **Experimental branch:** `test/bank-notifications` contains a separate signed diagnosis build, not a public release. The latest stable release remains 0.2.13. See [bank notification test guide](docs/BANK-NOTICE-TEST.md).
+
 **Current version:** `0.2.13` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.

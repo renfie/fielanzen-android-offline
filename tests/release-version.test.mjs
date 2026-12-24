@@ -12,18 +12,17 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('regular 0.2.13 source and Android identity agree',()=>{
+test('0.2.14-dev.1 stays between stable 0.2.13 and future 0.2.14',()=>{
  const pkg=JSON.parse(read('package.json'));
- assert.equal(pkg.version,'0.2.13');
- assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.13'/);
+ assert.equal(pkg.version,'0.2.14-dev.1');
+ assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.14-dev\.1'/);
  assert.match(read('capacitor.config.ts'),/de\.fielanzen\.offline/);
  const native=read('scripts/configure-android.py');
  assert.match(native,/stable=re\.fullmatch/);
  assert.match(native,/version_code=major\*1000000\+minor\*10000\+patch\*100/);
  assert.match(native,/version_code=int\(alpha\.group\(1\)\)-1/);
- const major=0,minor=2,patch=13;
- assert.equal(major*1000000+minor*10000+patch*100,21300);
- assert.ok(21300>21200,'patch release versionCode must exceed installed 0.2.12');
+ assert.match(native,/version_code=21300\+int\(dev\.group\(1\)\)/);
+ assert.ok(21300<21301&&21301<21400,'test build can update stable, and future stable can update test build');
 });
 
 test('release workflow creates regular releases and enforces SemVer ordering',()=>{

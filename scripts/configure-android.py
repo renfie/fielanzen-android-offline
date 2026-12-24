@@ -67,7 +67,14 @@ version=json.loads((root/'package.json').read_text())['version']
 # and all stable updates monotonically increase. No change to package/signing.
 alpha=re.fullmatch(r'0\.1\.0-alpha\.(\d+)',version)
 stable=re.fullmatch(r'(\d+)\.(\d+)\.(\d+)',version)
-if alpha:
+notification_test='--notification-test' in sys.argv[1:]
+dev=re.fullmatch(r'0\.2\.14-dev\.([1-9][0-9]?)',version)
+if notification_test != bool(dev):
+    sys.exit('Benachrichtigungs-Test-APK verlangt --notification-test und 0.2.14-dev.N.')
+if dev:
+    # Fit strictly between the last public version (21300) and 0.2.14 (21400).
+    version_code=21300+int(dev.group(1))
+elif alpha:
     version_code=int(alpha.group(1))-1
 elif stable:
     major,minor,patch=map(int,stable.groups())
@@ -98,6 +105,8 @@ source_native=root/'native/de/fielanzen/offline'
 target_native=android/'app/src/main/java/de/fielanzen/offline'
 target_native.mkdir(parents=True,exist_ok=True)
 for source_file in source_native.glob('*.java'):
+    if source_file.name.startswith(('BankNotice','FieLanzenBankNotice')) and not notification_test:
+        continue
     shutil.copy2(source_file,target_native/source_file.name)
 (target_native/'MainActivity.java').write_text('''// SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
@@ -160,6 +169,28 @@ public class MainActivity extends BridgeActivity {
     }
 }
 ''')
+if notification_test:
+    # Only the test branch's explicit build flag registers the new capabilities.
+    activity=target_native/'MainActivity.java'
+    activity.write_text(activity.read_text().replace(
+        'registerPlugin(FieLanzenMtlsHttpPlugin.class);',
+        'registerPlugin(FieLanzenMtlsHttpPlugin.class);\n        registerPlugin(FieLanzenBankNoticePlugin.class);'))
+    xml=manifest.read_text()
+    if 'android.permission.POST_NOTIFICATIONS' not in xml:
+        xml=xml.replace('</manifest>','    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>')
+    if 'FieLanzenBankNoticeListener' not in xml:
+        service='''        <service android:name=".FieLanzenBankNoticeListener"
+            android:label="FieLanzen Offline – Bankdiagnose (Test)"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+'''
+        xml=xml.replace('</application>',service+'    </application>')
+    ET.fromstring(xml)
+    manifest.write_text(xml)
 app_gradle=app_gradle.read_text()
 for dependency in ['androidx.work:work-runtime:2.10.5','androidx.documentfile:documentfile:1.0.1','androidx.biometric:biometric:1.1.0']:
     if dependency not in app_gradle:
