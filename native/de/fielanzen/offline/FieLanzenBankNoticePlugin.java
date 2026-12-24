@@ -67,6 +67,13 @@ public class FieLanzenBankNoticePlugin extends Plugin {
     @PluginMethod public void clear(PluginCall call){
         try{BankNoticeStore.clear(getContext());call.resolve(status());}catch(Exception e){fail(call);}
     }
+    @PluginMethod public void reviewSuggestion(PluginCall call){
+        try{
+            BankNoticeStore.review(getContext(),call.getString("id",""),call.getString("decision",""),
+                Boolean.TRUE.equals(call.getBoolean("acknowledgeDuplicate",false)));
+            call.resolve(status());
+        }catch(Exception e){fail(call);}
+    }
     @PluginMethod public void simulate(PluginCall call){
         try{
             String type=call.getString("type","");

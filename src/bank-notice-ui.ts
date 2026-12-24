@@ -6,20 +6,25 @@ import {runningNatively} from './file-export.js';
 import {uiEnglish} from './i18n.js';
 
 type Fixture='card'|'debit'|'income'|'duplicate';
-type Result={test:boolean;providerId:string;title:string;text:string;kind:'expense'|'income'|'unknown';
+export type BankNoticeResult={id?:string;reviewState?:'open'|'simulated'|'dismissed';reviewedAt?:number;test:boolean;providerId:string;title:string;text:string;kind:'expense'|'income'|'unknown';
   payee:string;amountMinor:number|null;reason:string;repeatCount:number;possibleDuplicate:boolean;postedAt:number;receivedAt:number};
-type Profile={id:string;name:string;enabled:boolean};
-type Status={accessGranted:boolean;connected:boolean;canPost:boolean;profiles:Profile[];rows:Result[];ignored:number;failures:number;storageError:boolean};
+export type Profile={id:string;name:string;enabled:boolean};
+export type BankNoticeStatus={accessGranted:boolean;connected:boolean;canPost:boolean;profiles:Profile[];rows:Result[];ignored:number;failures:number;storageError:boolean};
+type Result=BankNoticeResult;
+type Status=BankNoticeStatus;
 interface NativeBankNotice {
   getStatus():Promise<Status>;
   openAccessSettings():Promise<void>;
   setProfileEnabled(options:{id:string;enabled:boolean}):Promise<Status>;
   clear():Promise<Status>;
+  reviewSuggestion(options:{id:string;decision:'simulated'|'dismissed';acknowledgeDuplicate?:boolean}):Promise<Status>;
   simulate(options:{type:Fixture}):Promise<Result>;
   postFixture(options:{type:Fixture}):Promise<void>;
 }
-const plugin=registerPlugin<NativeBankNotice>('FieLanzenBankNotice');
-const available=()=>runningNatively()&&Boolean((window as typeof window&{Capacitor?:{isPluginAvailable?:(n:string)=>boolean}}).Capacitor?.isPluginAvailable?.('FieLanzenBankNotice'));
+export const bankNoticePlugin=registerPlugin<NativeBankNotice>('FieLanzenBankNotice');
+export const bankNoticeAvailable=()=>runningNatively()&&Boolean((window as typeof window&{Capacitor?:{isPluginAvailable?:(n:string)=>boolean}}).Capacitor?.isPluginAvailable?.('FieLanzenBankNotice'));
+const plugin=bankNoticePlugin;
+const available=bankNoticeAvailable;
 const t=(de:string,en:string)=>uiEnglish()?en:de;
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 let expanded=false;
@@ -29,7 +34,7 @@ export function bankNoticeSettingsHtml():string{
   return `<details class="card account-disclosure bank-diagnosis" id="bank-notice-settings" ${expanded?'open':''}>
     <summary class="disclosure-toggle"><span><strong>${t('Automatischer Buchungsimport','Automatic booking import')}</strong><small>${t('Test- und Diagnosemodus · keine echten Buchungen','Test and diagnostic mode · no real bookings')}</small></span><span class="disclosure-chevron">⌄</span></summary>
     <div class="disclosure-body">
-      <p class="notice"><strong>${t('Entwicklungsversion – nur Diagnose','Development build – diagnosis only')}</strong><br>${t('Es werden keine Finanzbuchungen angelegt oder übertragen. Bankformate sind noch nicht verifiziert.','No financial bookings are created or transmitted. Bank formats have not been verified yet.')}</p>
+      <p class="notice"><strong>${t('Entwicklungsversion – Vorschläge und Diagnose','Development build – suggestions and diagnosis')}</strong><br>${t('Es werden keine Finanzbuchungen angelegt oder übertragen. Buchungsvorschläge findest du unter Buchungen. Bankformate sind noch nicht verifiziert.','No financial bookings are created or transmitted. Find suggestions under Bookings. Bank formats have not been verified yet.')}</p>
       <h3>${t('Android-Benachrichtigungszugriff','Android notification access')}</h3>
       <p class="muted small">${t('Android erlaubt dem Dienst grundsätzlich Zugriff auf Benachrichtigungen. FieLanzen wertet nur ausdrücklich aktivierte, unterstützte Bank-Apps und eigene Testmeldungen aus. Andere Apps und erkennbare Sicherheitsmeldungen werden ignoriert.','Android grants the service access to notifications in general. FieLanzen only processes explicitly enabled, supported bank apps and its own test notifications. Other apps and recognizable security messages are ignored.')}</p>
       <div id="bank-notice-status" role="status" aria-live="polite" class="muted small">${t('Status wird geladen …','Loading status …')}</div>
@@ -68,7 +73,7 @@ function resultHtml(row:Result,label:string):string{
     ${row.repeatCount>0?`<p class="warning small">${t('Identische Zustellung wiederholt','Identical delivery repeated')}: ${esc(row.repeatCount)}</p>`:''}
     ${row.possibleDuplicate?`<p class="warning small">${t('Mögliches Duplikat – keine Buchung ausgelöst.','Possible duplicate – no booking triggered.')}</p>`:''}
     <details class="audit-list"><summary>${t('Meldungstext (bereinigt)','Notification text (redacted)')}</summary><p class="bank-diagnosis-text"><strong>${esc(row.title)}</strong><br>${esc(row.text)}</p></details>
-    <p class="muted small">${t('Diagnose, nicht gebucht. Konto und Kategorie werden noch nicht zugeordnet.','Diagnosis, not booked. Account and category are not assigned yet.')}</p>
+    <p class="muted small">${!row.id?t('Reine In-App-Simulation – kein gespeicherter Vorschlag.','In-app simulation only – no saved suggestion.'):row.reviewState==='simulated'?t('Simulation abgeschlossen – nicht gebucht.','Simulation completed – not booked.'):row.reviewState==='dismissed'?t('Vorschlag verworfen – nicht gebucht.','Suggestion dismissed – not booked.'):t('Diagnose, nicht gebucht. Vorschlag unter Buchungen prüfen.','Diagnosis, not booked. Review suggestion under Bookings.')}</p>
   </article>`;
 }
 export function mountBankNoticeSettings(root:HTMLDetailsElement,active:()=>boolean):void{

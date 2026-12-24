@@ -47,11 +47,13 @@ import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './ho
 import {renderHistory,localHistoryReport,historyBounds,type HistoryFilter} from './history-view.js';
 import {monthFromIndex,monthIndex} from './monthly-api.js';
 import {bankNoticeSettingsHtml,mountBankNoticeSettings,refreshBankNoticeSettings} from './bank-notice-ui.js';
+import {bankNoticeSuggestionsHtml,mountBankNoticeSuggestions,refreshBankNoticeSuggestions} from './bank-notice-suggestions.js';
+import type {PreviewChoices} from './bank-notice-preview.js';
 import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.14-dev.1';
+export const APP_VERSION='0.2.14-dev.2';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1822,6 +1824,20 @@ async function toggleAppLock(enabled:boolean):Promise<void>{
   }catch(e){appLockError=e instanceof Error?e.message:String(e);render();}
   finally{appUnlockInProgress=false;if(document.visibilityState==='hidden')backgroundApp();}
 }
+/** Read-only snapshot of the active source for test-only suggestions. */
+function bankPreviewChoices():PreviewChoices{
+  if(serverMode){
+    const key=(name:string)=>name.trim().normalize('NFC').toLocaleLowerCase('de');
+    const payeesByName=new Map<string,number>();
+    for(const p of remote.payees){const name=key(p.name);payeesByName.set(name,payeesByName.has(name)?0:p.id);}
+    return {mode:'server',accounts:remote.accounts.map(a=>({id:a.id,name:a.name,active:a.active,currency:a.currency,decimals:a.decimals})),
+      categories:categoryPathOptions(remote.categories),payees:remote.payees,
+      categoryUsage:latestSuggestionUsage(remote.bookings,b=>b.categoryId),payeeUsage:latestSuggestionUsage(remote.bookings,b=>payeesByName.get(key(b.payeeTitle??'')))};
+  }
+  return {mode:'local',accounts:state.accounts.map(a=>({id:a.id,name:a.name,active:true,currency:'EUR',decimals:2})),
+    categories:categoryPathOptions(state.categories),payees:state.payees,categoryUsage:latestSuggestionUsage(state.bookings,b=>b.categoryId),
+    payeeUsage:latestSuggestionUsage(state.bookings,b=>b.payeeId)};
+}
 function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
   if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
@@ -1838,6 +1854,16 @@ function render(): void {
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
+  if(view==='bookings'){
+    app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSuggestionsHtml());
+    const suggestions=app.querySelector<HTMLDetailsElement>('#bank-notice-suggestions');
+    if(suggestions){
+      const mode=serverMode;
+      const source=remote.server;
+      const active=()=>appUnlocked&&backgroundStamp===null&&view==='bookings'&&document.visibilityState!=='hidden'&&serverMode===mode&&(!mode||remote.server===source);
+      mountBankNoticeSuggestions(suggestions,bankPreviewChoices,active);
+    }
+  }
   if(view==='settings'){
     app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSettingsHtml());
     const bankSettings=app.querySelector<HTMLDetailsElement>('#bank-notice-settings');
@@ -2788,6 +2814,7 @@ document.addEventListener('visibilitychange',()=>{
 
 function refreshAfterResume():void{
   if(view==='settings'&&appUnlocked&&backgroundStamp===null)refreshBankNoticeSettings();
+  if(view==='bookings'&&appUnlocked&&backgroundStamp===null)refreshBankNoticeSuggestions();
   // Refresh only outside an open form; the existing submit handlers reload on save.
   // Never replace controls or issue a competing server refresh while editing.
   if(storage && appUnlocked && backgroundStamp===null && !document.querySelector('dialog[open]:not(#app-privacy-cover)')){

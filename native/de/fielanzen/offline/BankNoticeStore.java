@@ -123,8 +123,35 @@ final class BankNoticeStore {
     }
     static synchronized JSONArray visibleRows(Context context) throws Exception {
         JSONArray rows=read(context);
-        for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);row.remove("event");row.remove("fingerprint");}
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);
+            // Existing dev.1 rows already have a stable event identity. Expose
+            // only its opaque hash, not the notification key/content fingerprint.
+            row.put("id",row.getString("event"));
+            row.put("reviewState",row.optString("reviewState","open"));
+            row.remove("event");row.remove("fingerprint");
+        }
         return rows;
+    }
+    /** Review metadata in the same encrypted diagnostic store only.
+     * Never persist entered booking fields, account IDs, or a finance write. */
+    static synchronized void review(Context context,String id,String decision,boolean acknowledgeDuplicate) throws Exception {
+        if(id==null||!id.matches("[0-9a-f]{64}")||
+            (!"simulated".equals(decision)&&!"dismissed".equals(decision)))throw new IllegalArgumentException();
+        JSONArray rows=read(context);
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);
+            if(!id.equals(row.getString("event")))continue;
+            String previous=row.optString("reviewState","open");
+            if(!BankNoticeRules.reviewTransition(previous,decision,row.optBoolean("possibleDuplicate",false),acknowledgeDuplicate))
+                throw new IllegalStateException();
+            if(decision.equals(previous))return; // retry of same decision is harmless
+            row.put("reviewState",decision);
+            row.put("reviewedAt",System.currentTimeMillis());
+            write(context,rows);
+            return;
+        }
+        throw new IllegalStateException(); // removed/expired: never recreate
     }
     static synchronized void clear(Context context) throws Exception {
         if(!prefs(context).edit().remove(DATA).remove(IGNORED).putLong(CLEARED_AT,System.currentTimeMillis()).commit())throw new IllegalStateException();

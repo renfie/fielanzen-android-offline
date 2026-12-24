@@ -34,6 +34,14 @@ public final class BankNoticeRulesTest {
         check(!BankNoticeRules.eventFingerprint("test","one",100,c).equals(BankNoticeRules.eventFingerprint("test","two",100,c)),"Separate deliveries");
         check(BankNoticeRules.possibleDuplicate(c,c,100,99),"Possible duplicate");
         check(!BankNoticeRules.possibleDuplicate(c,c,400000,99),"Outside time window");
+        check(BankNoticeRules.reviewTransition("open","simulated",false,false),"Normal simulation");
+        check(!BankNoticeRules.reviewTransition("open","simulated",true,false),"Duplicate requires confirmation");
+        check(BankNoticeRules.reviewTransition("open","simulated",true,true),"Explicit duplicate acknowledgement");
+        check(BankNoticeRules.reviewTransition("open","dismissed",true,false),"Dismiss duplicate");
+        check(BankNoticeRules.reviewTransition("simulated","simulated",true,false),"Same decision retry");
+        check(!BankNoticeRules.reviewTransition("simulated","dismissed",false,false),"Reviewed cannot change");
+        check(!BankNoticeRules.reviewTransition("dismissed","simulated",false,false),"Dismissed cannot simulate");
+        check(!BankNoticeRules.reviewTransition("open","booked",false,true),"No actual booking decision");
         System.out.println("Bank notification parser/profile tests passed.");
     }
 }

@@ -112,6 +112,14 @@ final class BankNoticeRules {
     static String eventFingerprint(String source,String key,long postTime,String content) throws Exception {
         return hash(source,key,Long.toString(postTime),content);
     }
+    /** Diagnostic state machine: no second decision after review, except retry
+     * of the same decision. Duplicate confirmation is checked natively too. */
+    static boolean reviewTransition(String previous,String decision,boolean duplicate,boolean acknowledged){
+        if(!"simulated".equals(decision)&&!"dismissed".equals(decision))return false;
+        if(decision.equals(previous))return true;
+        if(!"open".equals(previous))return false;
+        return !"simulated".equals(decision)||!duplicate||acknowledged;
+    }
     static boolean possibleDuplicate(String fingerprint,String previous,long time,long previousTime){
         long diff=time-previousTime;
         return fingerprint.equals(previous)&&diff>=-DUPLICATE_WINDOW&&diff<=DUPLICATE_WINDOW;
