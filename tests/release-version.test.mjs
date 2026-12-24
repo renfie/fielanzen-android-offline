@@ -12,18 +12,17 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('regular 0.2.13 source and Android identity agree',()=>{
+test('0.2.14 updates stable 0.2.13 and development builds',()=>{
  const pkg=JSON.parse(read('package.json'));
- assert.equal(pkg.version,'0.2.13');
- assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.13'/);
+ assert.equal(pkg.version,'0.2.14');
+ assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.14'/);
  assert.match(read('capacitor.config.ts'),/de\.fielanzen\.offline/);
  const native=read('scripts/configure-android.py');
  assert.match(native,/stable=re\.fullmatch/);
  assert.match(native,/version_code=major\*1000000\+minor\*10000\+patch\*100/);
  assert.match(native,/version_code=int\(alpha\.group\(1\)\)-1/);
- const major=0,minor=2,patch=13;
- assert.equal(major*1000000+minor*10000+patch*100,21300);
- assert.ok(21300>21200,'patch release versionCode must exceed installed 0.2.12');
+ assert.match(native,/version_code=21300\+int\(dev\.group\(1\)\)/);
+ assert.ok(21300<21305&&21305<21400,'test build can update stable, and future stable can update test build');
 });
 
 test('release workflow creates regular releases and enforces SemVer ordering',()=>{
@@ -51,7 +50,7 @@ test('0.2.5 release notes are substantive and bilingual',()=>{
 test('historical alpha release notes use each version’s actual changelog entry',()=>{
  const dir=mkdtempSync(join(tmpdir(),'fielanzen-release-'));
  try{
-   for(const v of ['v0.1.0-alpha.29','v0.1.0-alpha.30','v0.1.0-alpha.31','v0.1.0-alpha.37','v0.2.0','v0.2.1','v0.2.2','v0.2.3','v0.2.4','v0.2.5','v0.2.6','v0.2.7','v0.2.8','v0.2.9','v0.2.10','v0.2.11','v0.2.12','v0.2.13']){
+   for(const v of ['v0.1.0-alpha.29','v0.1.0-alpha.30','v0.1.0-alpha.31','v0.1.0-alpha.37','v0.2.0','v0.2.1','v0.2.2','v0.2.3','v0.2.4','v0.2.5','v0.2.6','v0.2.7','v0.2.8','v0.2.9','v0.2.10','v0.2.11','v0.2.12','v0.2.13','v0.2.14']){
      const dest=join(dir,v+'.md');
      const runner=spawnSync(process.execPath,['scripts/release-notes.mjs',v,dest],{
        cwd:new URL('..',import.meta.url),encoding:'utf8'

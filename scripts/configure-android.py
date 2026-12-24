@@ -67,7 +67,14 @@ version=json.loads((root/'package.json').read_text())['version']
 # and all stable updates monotonically increase. No change to package/signing.
 alpha=re.fullmatch(r'0\.1\.0-alpha\.(\d+)',version)
 stable=re.fullmatch(r'(\d+)\.(\d+)\.(\d+)',version)
-if alpha:
+notification_test='--notification-test' in sys.argv[1:]
+dev=re.fullmatch(r'0\.2\.14-dev\.([1-9][0-9]?)',version)
+if notification_test != bool(dev):
+    sys.exit('Benachrichtigungs-Test-APK verlangt --notification-test und 0.2.14-dev.N.')
+if dev:
+    # Fit strictly between the last public version (21300) and 0.2.14 (21400).
+    version_code=21300+int(dev.group(1))
+elif alpha:
     version_code=int(alpha.group(1))-1
 elif stable:
     major,minor,patch=map(int,stable.groups())
@@ -76,6 +83,7 @@ elif stable:
     version_code=major*1000000+minor*10000+patch*100
 else:
     sys.exit('Ungültige Versionskennung: erwartet SemVer oder historische 0.1.0-alpha.N.')
+bank_notifications=notification_test or (stable is not None and version_code>=21400)
 if not 36 < version_code <= 2100000000:
     sys.exit('versionCode muss über Alpha 37 liegen und im Android-Bereich bleiben.')
 gradle=app_gradle.read_text()
@@ -98,6 +106,8 @@ source_native=root/'native/de/fielanzen/offline'
 target_native=android/'app/src/main/java/de/fielanzen/offline'
 target_native.mkdir(parents=True,exist_ok=True)
 for source_file in source_native.glob('*.java'):
+    if source_file.name.startswith(('BankNotice','FieLanzenBankNotice')) and not bank_notifications:
+        continue
     shutil.copy2(source_file,target_native/source_file.name)
 (target_native/'MainActivity.java').write_text('''// SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
@@ -160,6 +170,33 @@ public class MainActivity extends BridgeActivity {
     }
 }
 ''')
+if bank_notifications:
+    # The explicit test flag or stable 0.2.14+ registers the capability.
+    activity=target_native/'MainActivity.java'
+    activity.write_text(activity.read_text().replace(
+        'registerPlugin(FieLanzenMtlsHttpPlugin.class);',
+        'registerPlugin(FieLanzenMtlsHttpPlugin.class);\n        registerPlugin(FieLanzenBankNoticePlugin.class);'))
+    xml=manifest.read_text()
+    # Query only launcher activities for the explicit local bank app picker.
+    if 'android.intent.category.LAUNCHER' not in xml.split('<application')[0]:
+        launcher='<intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>'
+        if '</queries>' in xml:
+            xml=xml.replace('</queries>',launcher+'</queries>',1)
+        else:
+            xml=xml.replace('<application','<queries>'+launcher+'</queries>\n    <application',1)
+    if 'FieLanzenBankNoticeListener' not in xml:
+        service='''        <service android:name=".FieLanzenBankNoticeListener"
+            android:label="FieLanzen Offline – Bankbenachrichtigungen"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+'''
+        xml=xml.replace('</application>',service+'    </application>')
+    ET.fromstring(xml)
+    manifest.write_text(xml)
 app_gradle=app_gradle.read_text()
 for dependency in ['androidx.work:work-runtime:2.10.5','androidx.documentfile:documentfile:1.0.1','androidx.biometric:biometric:1.1.0']:
     if dependency not in app_gradle:

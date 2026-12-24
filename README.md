@@ -10,7 +10,8 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Licensed under [GNU GPL v2 only](LICENSE).
 
-**Current version:** `0.2.13` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
+
+**Current version:** `0.2.14` · **Release:** standard · **Android package ID:** `de.fielanzen.offline`
 
 FieLanzen Offline is a separate Android application built with **TypeScript, Capacitor and SQLite**. Accounts, payees, categories, bookings, transfers, recurring rules and reports can be managed on the phone without a server. A separately enabled server mode connects to the [FieLanzen/Financisto Dashboard](https://github.com/renfie/financisto-dashboard) through its Mobile API. The two data sources are **not silently merged or synchronized**.
 
@@ -21,6 +22,16 @@ FieLanzen Offline is a separate Android application built with **TypeScript, Cap
 | Overview | Bookings | New booking |
 | :---: | :---: | :---: |
 | <img src="assets/demo/overview.svg" alt="Illustrative Android overview with demo balances" width="255"> | <img src="assets/demo/bookings.svg" alt="Illustrative searchable booking list with transaction tags" width="255"> | <img src="assets/demo/new-booking.svg" alt="Illustrative new booking form" width="255"> |
+
+## Set up bank notifications
+
+1. Open **More → Bank notifications → Open Android access** and explicitly grant access.
+2. Review a predefined profile or select **+ Add bank**. Pick an installed app or enter its exact package name, edit transaction, income, expense and payee phrases and choose the EUR amount format. Check a sample, save, then enable.
+3. Optionally select a unique default account and merchant/category mappings under Accounts & mapping rules for each profile and source.
+4. Review a new proposal under **Bookings → Booking suggestions** and explicitly confirm. Only confirmation creates a booking. Optionally remember the mapping. Resolve an uncertain server write using the original idempotency key, not another booking.
+5. Expand history under More to clear completed notices; revoke notification access at any time.
+
+The comdirect profile is provisional. Additional banks using supported EUR formats can be configured without an APK update; other formats may require development. No unattended booking, bank API access or historical scan. Profiles and mappings are encrypted on-device and are not part of finance backups.
 
 ## Features
 

@@ -46,11 +46,17 @@ import {createMasterDataPending,prepareMasterDataBody,masterDataErrorStatusIsDef
 import {calendarMonth,renderHomeComparison,type HomeComparisonFilter} from './home-comparison.js';
 import {renderHistory,localHistoryReport,historyBounds,type HistoryFilter} from './history-view.js';
 import {monthFromIndex,monthIndex} from './monthly-api.js';
+import {bankNoticePlugin,bankNoticeSettingsHtml,mountBankNoticeSettings,refreshBankNoticeSettings,type BankNoticeResult} from './bank-notice-ui.js';
+import {bankNoticeSuggestionsHtml,mountBankNoticeSuggestions,refreshBankNoticeSuggestions} from './bank-notice-suggestions.js';
+import type {PreviewChoices,PreviewInput} from './bank-notice-preview.js';
+import {mountBankMappingSettings} from './bank-notice-mapping-ui.js';
+import {serverMappingScope} from './bank-notice-mapping-store.js';
+import {bankBookingDraft,reserveAndBook} from './bank-notice-booking.js';
 import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.13';
+export const APP_VERSION='0.2.14';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1617,7 +1623,9 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
   try{
     // Persist BEFORE sending. On timeout/restart the same key/payload can be retried.
     if(!repeat){await secure.putPending({json:JSON.stringify(request)});remote.pending=request;}
+    if(request.bankNotice&&await bankMappingScope()!==request.bankNotice.scope)throw new Error('Bankvorschlag gehört zu einem anderen Geräteschlüssel.');
     await (await connectedServerClient()).write(request);
+    if(request.bankNotice)await bankNoticePlugin.finishBooking({...request.bankNotice,decision:'booked'});
     await secure.clearPending();remote.pending=null;
     const recurringWrite=request.path.startsWith('/api/mobile/v1/recurring');
     const masterWrite=/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||isMasterDataItemPath(request.path);
@@ -1633,7 +1641,10 @@ async function issueServerWrite(request:PendingWrite,repeat=false):Promise<void>
       bookingWriteRejectionIsDefinitive(request,repeat,error);
     if(rejectedBooking||((/^\/api\/mobile\/v1\/(accounts|categories|payees)$/.test(request.path)||(!repeat&&isMasterDataItemPath(request.path)))&&
        error instanceof DashboardApiError&&masterDataErrorStatusIsDefinitive(error.status))){
-      try{await secure.clearPending();remote.pending=null;}
+      try{
+        await secure.clearPending();remote.pending=null;
+        if(request.bankNotice)await bankNoticePlugin.finishBooking({...request.bankNotice,decision:'open'});
+      }
       catch{/* keep the original intent on disk if clearing fails */ }
     }
     // An unknown network outcome is NOT retried with a new UUID automatically.
@@ -1821,6 +1832,60 @@ async function toggleAppLock(enabled:boolean):Promise<void>{
   }catch(e){appLockError=e instanceof Error?e.message:String(e);render();}
   finally{appUnlockInProgress=false;if(document.visibilityState==='hidden')backgroundApp();}
 }
+/** Mapping scope does not expose a credential to the mapping store. */
+async function bankMappingScope():Promise<string>{
+  if(!serverMode)return 'local';
+  const server=normalizeDashboardUrl(remote.server);
+  const credentials=await secureSession().getToken();
+  if(!serverMode||normalizeDashboardUrl(remote.server)!==server||normalizeDashboardUrl(credentials.server)!==server||!credentials.token)
+    throw new Error('No matching active dashboard credential');
+  return serverMappingScope(server,credentials.token);
+}
+/** Read-only snapshot of the active source for test-only suggestions. */
+function bankPreviewChoices():PreviewChoices{
+  if(serverMode){
+    const key=(name:string)=>name.trim().normalize('NFC').toLocaleLowerCase('de');
+    const payeesByName=new Map<string,number>();
+    for(const p of remote.payees){const name=key(p.name);payeesByName.set(name,payeesByName.has(name)?0:p.id);}
+    return {mode:'server',accounts:remote.accounts.map(a=>({id:a.id,name:a.name,active:a.active,currency:a.currency,decimals:a.decimals})),
+      categories:categoryPathOptions(remote.categories),payees:remote.payees,
+      categoryUsage:latestSuggestionUsage(remote.bookings,b=>b.categoryId),payeeUsage:latestSuggestionUsage(remote.bookings,b=>payeesByName.get(key(b.payeeTitle??'')))};
+  }
+  return {mode:'local',accounts:state.accounts.map(a=>({id:a.id,name:a.name,active:true,currency:'EUR',decimals:2})),
+    categories:categoryPathOptions(state.categories),payees:state.payees,categoryUsage:latestSuggestionUsage(state.bookings,b=>b.categoryId),
+    payeeUsage:latestSuggestionUsage(state.bookings,b=>b.payeeId)};
+}
+/** Explicit review is required. The background listener never invokes this. */
+async function confirmBankBooking(row:BankNoticeResult,input:PreviewInput,scope:string):Promise<void>{
+  if(!appUnlocked||backgroundStamp!==null||view!=='bookings'||await bankMappingScope()!==scope||!row.id)
+    throw new Error('Datenquelle oder Ansicht geändert. Bitte Vorschlag neu öffnen.');
+  const chosen=bankBookingDraft(row,input,bankPreviewChoices()),id=row.id;
+  const mode=serverMode;
+  if(mode&&(!remote.session?.canWrite||remote.pending||serverWriteBusy))throw new Error('Server-Schreibzugriff fehlt oder ein offener Auftrag muss zuerst geklärt werden.');
+  if(!mode)checkBooking(chosen.local,state);
+  const duplicate=mode?remote.bookings.some(b=>b.accountId===input.accountId&&b.kind===input.kind&&b.date===input.date&&b.amountMinor===chosen.remote.amount_minor):
+    state.bookings.some(b=>b.accountId===input.accountId&&b.type===input.kind&&b.date===input.date&&b.amountCents===chosen.local.amountCents);
+  if(duplicate&&!window.confirm('Eine Buchung mit gleichem Konto, Datum und Betrag ist bereits sichtbar. Wirklich zusätzlich buchen?'))
+    throw new Error('Buchung wegen möglichem Duplikat abgebrochen.');
+  const request=mode?{...createPendingWrite(remote.server,'POST',null,validateRemoteDraft(chosen.remote,remote.accounts,remote.categories)),bankNotice:{id,scope}}:null;
+  if(await bankMappingScope()!==scope||serverMode!==mode||!appUnlocked||backgroundStamp!==null)throw new Error('Datenquelle geändert.');
+  const reserve=()=>bankNoticePlugin.beginBooking({id,scope,acknowledgeDuplicate:input.acknowledgeDuplicate});
+  if(request){
+    await reserveAndBook(reserve,()=>issueServerWrite(request));
+  }else{
+    await reserveAndBook(reserve,async()=>{
+      if(serverMode||!appUnlocked||backgroundStamp!==null)throw new Error('Datenquelle geändert.');
+      if(chosen.payee)chosen.local.payeeId=await storage.addPayee(chosen.payee);
+      if(serverMode||!appUnlocked||backgroundStamp!==null)throw new Error('Datenquelle geändert.');
+      await storage.saveBooking(chosen.local);
+    },()=>bankNoticePlugin.finishBooking({id,scope,decision:'booked'}));
+    state=await storage.read();scheduleSnapshotStaging();render();
+  }
+}
+async function resolveBankBooking(id:string,scope:string,decision:'booked'|'dismissed'):Promise<void>{
+  if(await bankMappingScope()!==scope||remote.pending||serverWriteBusy)throw new Error('Offenen Serverauftrag zuerst klären; aktive Datenquelle prüfen.');
+  await bankNoticePlugin.finishBooking({id,scope,decision});
+}
 function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
   if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
@@ -1837,6 +1902,27 @@ function render(): void {
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
+  if(view==='bookings'){
+    app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSuggestionsHtml());
+    const suggestions=app.querySelector<HTMLDetailsElement>('#bank-notice-suggestions');
+    if(suggestions){
+      const mode=serverMode;
+      const source=remote.server;
+      const active=()=>appUnlocked&&backgroundStamp===null&&view==='bookings'&&document.visibilityState!=='hidden'&&serverMode===mode&&(!mode||remote.server===source);
+      mountBankNoticeSuggestions(suggestions,bankPreviewChoices,active,bankMappingScope,confirmBankBooking,resolveBankBooking);
+    }
+  }
+  if(view==='settings'){
+    app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSettingsHtml());
+    const bankSettings=app.querySelector<HTMLDetailsElement>('#bank-notice-settings');
+    const mode=serverMode,source=remote.server;
+    const active=()=>appUnlocked&&backgroundStamp===null&&view==='settings'&&document.visibilityState!=='hidden'&&serverMode===mode&&(!mode||remote.server===source);
+    if(bankSettings){
+      mountBankNoticeSettings(bankSettings,active);
+      const mapping=bankSettings.querySelector<HTMLElement>('#bank-mapping-settings');
+      if(mapping)mountBankMappingSettings(mapping,bankPreviewChoices,bankMappingScope,active);
+    }
+  }
   app.querySelectorAll<HTMLDetailsElement>('details[data-master-section]').forEach(d=>{if(openMasterSections.includes(d.dataset.masterSection))d.open=true;});
   app.querySelectorAll<HTMLInputElement>('input[data-master-search]').forEach(input=>{
     input.value=masterQueries.get(input.id)??'';
@@ -2781,6 +2867,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 function refreshAfterResume():void{
+  if(view==='settings'&&appUnlocked&&backgroundStamp===null)refreshBankNoticeSettings();
+  if(view==='bookings'&&appUnlocked&&backgroundStamp===null)refreshBankNoticeSuggestions();
   // Refresh only outside an open form; the existing submit handlers reload on save.
   // Never replace controls or issue a competing server refresh while editing.
   if(storage && appUnlocked && backgroundStamp===null && !document.querySelector('dialog[open]:not(#app-privacy-cover)')){

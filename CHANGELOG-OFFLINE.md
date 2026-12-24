@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.14 (24.12.2026) – Bankbenachrichtigungen
+- Frei konfigurierbare Bankprofile per Android-Paketname, Transaktions-/Richtungsbegriffen, Empfänger-Markern und EUR-Betragsformat; lokale Formatprüfung ohne Buchung. Kein APK-Update für weitere kompatible Banken nötig.
+- Buchungsvorschläge mit Konto, Kategorie und Empfänger vorbelegen und bewusst in der aktiven Datenquelle speichern. Duplikatwarnungen, Sperre für ungeklärte Schreibvorgänge und vorhandene Server-Idempotenz.
+- Testmeldungen und Testzuordnungen beim Upgrade löschen; echte Zuordnungen erhalten, erledigten Verlauf separat löschen.
+- Hervorgehobene Kontostände; kein Dashboard-Update. VersionCode 21400; [Release Notes](docs/releases/v0.2.14.md).
+
 ## 0.2.13 (23.12.2026) – Unterkategorien in der Buchungsauswahl
 - Serverkategorien mit vollständigem Hierarchiepfad (z. B. Einkauf / Lebensmittel) statt isolierter Namen anzeigen; auch tiefer verschachtelte Unterkategorien bleiben auffindbar.
 - Suche nach Ober-, Unterkategorie oder vollständigem Pfad; Oberkategorien und ihre Unterkategorien bleiben einzeln auswählbar, mehrdeutige Namen erfordern eine bewusste Auswahl.

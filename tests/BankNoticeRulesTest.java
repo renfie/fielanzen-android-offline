@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 René Fieler (RenFie)
+// See LICENSE for the complete license text.
+package de.fielanzen.offline;
+
+public final class BankNoticeRulesTest {
+    private static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    private static BankNoticeRules.Result expect(String title,String message,long amount,String kind){
+        BankNoticeRules.Result r=BankNoticeRules.inspect(title,message);
+        check(r!=null,"Missing result: "+message);
+        check(r.amountMinor!=null&&r.amountMinor==amount,"Amount: "+message);
+        check(kind.equals(r.kind),"Direction: "+message);
+        return r;
+    }
+    public static void main(String[] args) throws Exception {
+        check("REWE".equals(expect("Kartenzahlung","Kartenzahlung über 42,85 € bei REWE",4285,"expense").payee),"Payee");
+        expect("Gutschrift","Geldeingang über 1.250,00 EUR von Test-Arbeitgeber",125000,"income");
+        expect("Lastschrift","Lastschrift EUR 29,99 von Testanbieter",2999,"expense");
+        BankNoticeRules.Fixture secondDebit=BankNoticeRules.fixture("debit2");
+        check("Testanbieter".equals(expect(secondDebit.title,secondDebit.text,3125,"expense").payee),"Second debit uses same merchant");
+        expect("Buchung","Belastung um −19,90 EUR",1990,"expense");
+        expect("Umsatz","Überweisung 12,00 EUR",1200,"unknown");
+        check(BankNoticeRules.inspect("Freigabe","Kartenzahlung 42,85 EUR bestätigen")==null,"Security");
+        check(BankNoticeRules.inspect("TAN","Zahlung 42,85 Euro")==null,"TAN");
+        check(BankNoticeRules.inspect("Kontostand","Gutschrift 25,00 EUR")==null,"Balance");
+        check(BankNoticeRules.inspect("Angebot","42,85 EUR")==null,"Unrelated");
+        check(BankNoticeRules.inspect("Buchung","Buchung 12,00 EUR und 24,00 EUR").amountMinor==null,"Ambiguous");
+        check(BankNoticeRules.inspect("Buchung","Buchung 12.00 USD").amountMinor==null,"Unsupported currency");
+        check(!BankNoticeRules.redact("DE89 3704 0044 0532 0130 00 mail@example.org 12345678").contains("12345678"),"Redaction");
+        check(BankNoticeProfiles.byPackage("de.comdirect.app")!=null,"Known profile");
+        check(BankNoticeProfiles.byPackage("fake.comdirect.app")==null,"Reject unknown package");
+        check(BankNoticeProfiles.byId("unknown")==null,"Reject unknown provider");
+        String c=BankNoticeRules.contentFingerprint("test","title","body");
+        check(c.equals(BankNoticeRules.contentFingerprint("test","TITLE","body")),"Normalized content");
+        check(!c.equals(BankNoticeRules.contentFingerprint("comdirect","title","body")),"Provider isolation");
+        check(!BankNoticeRules.eventFingerprint("test","one",100,c).equals(BankNoticeRules.eventFingerprint("test","two",100,c)),"Separate deliveries");
+        check(BankNoticeRules.possibleDuplicate(c,c,100,99),"Possible duplicate");
+        check(!BankNoticeRules.possibleDuplicate(c,c,400000,99),"Outside time window");
+        check(BankNoticeRules.reviewTransition("open","simulated",false,false),"Normal simulation");
+        check(!BankNoticeRules.reviewTransition("open","simulated",true,false),"Duplicate requires confirmation");
+        check(BankNoticeRules.reviewTransition("open","simulated",true,true),"Explicit duplicate acknowledgement");
+        check(BankNoticeRules.reviewTransition("open","dismissed",true,false),"Dismiss duplicate");
+        check(BankNoticeRules.reviewTransition("simulated","simulated",true,false),"Same decision retry");
+        check(!BankNoticeRules.reviewTransition("simulated","dismissed",false,false),"Reviewed cannot change");
+        check(!BankNoticeRules.reviewTransition("dismissed","simulated",false,false),"Dismissed cannot simulate");
+        check(!BankNoticeRules.reviewTransition("open","booked",false,true),"No actual booking decision");
+        check("rewe markt".equals(BankNoticeRules.mappingMerchantKey("  REWE   Markt  ")),"Mapping case and spacing");
+        check("rewe".equals(BankNoticeRules.mappingMerchantKey("\u00a0REWE\u00a0")),"Unicode whitespace");
+        check("testanbieter".equals(BankNoticeRules.mappingMerchantKey("Testanbieter")),"Plain Android test merchant");
+        check("rewe markt".equals(BankNoticeRules.mappingMerchantKey("\ufeffREWE\u202f\u2007Markt\u3000")),"ECMAScript whitespace parity");
+        check("café".equals(BankNoticeRules.mappingMerchantKey("  CAFE\u0301  ")),"NFC parity");
+        check(!BankNoticeRules.mappingMerchantKey("REWE").equals(BankNoticeRules.mappingMerchantKey("REWE Markt")),"Exact merchant, never prefix");
+        BankNoticeProfiles.Profile custom=new BankNoticeProfiles.Profile(BankNoticeProfiles.idFor("com.example.bank"),"Example","com.example.bank","Debit alert,Credit received","Credit received","Debit alert","merchant:","en");
+        BankNoticeRules.Result customDebit=custom.inspect("Debit alert","EUR 1,234.56 merchant: Example Store");
+        check(customDebit!=null&&customDebit.amountMinor==123456&&"expense".equals(customDebit.kind)&&"Example Store".equals(customDebit.payee),"Custom literal format");
+        BankNoticeRules.Result customIncome=custom.inspect("Credit received","EUR 42.85 merchant: Employer");
+        check(customIncome!=null&&customIncome.amountMinor==4285&&"income".equals(customIncome.kind),"Custom credit");
+        check(custom.inspect("TAN","Debit alert EUR 42.85")==null,"Security cannot be bypassed");
+        check(custom.inspect("Unrelated","EUR 42.85 merchant: Example Store")==null,"Transaction match required");
+        check(BankNoticeProfiles.idFor("com.example.bank").equals(BankNoticeProfiles.idFor("com.example.bank")),"Stable package ID");
+        check(!BankNoticeProfiles.idFor("com.example.bank").equals(BankNoticeProfiles.idFor("com.example.other")),"Distinct package ID");
+        BankNoticeRules.Result standard=BankNoticeProfiles.ALL.get(0).inspect("Kartenzahlung","Kartenzahlung über 42,85 € bei REWE");
+        check(standard!=null&&standard.amountMinor==4285&&"REWE".equals(standard.payee),"Default profile");
+        System.out.println("Bank notification parser/profile tests passed.");
+    }
+}

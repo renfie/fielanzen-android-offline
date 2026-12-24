@@ -15,7 +15,7 @@ export interface RemotePayee {id:number;name:string;revision?:string;}
 export interface RemoteBooking {id:number;revision:string;kind:RemoteKind;date:string;accountId:number;toAccountId:number|null;categoryId:number;amountMinor:number;payeeTitle:string;note:string;isRecurring?:boolean;isRuleMatched?:boolean;}
 export interface RemotePage {items:RemoteBooking[];nextBefore:string|null;}
 export interface RemoteDraft {kind:RemoteKind;date:string;account_id:number;to_account_id?:number;category_id:number;amount_minor:number;payee_title:string;note:string;}
-export interface PendingWrite {server:string;method:'POST'|'PUT'|'DELETE';path:string;data:unknown;idempotencyKey:string;ifMatch?:string;createdAt:string;}
+export interface PendingWrite {server:string;method:'POST'|'PUT'|'DELETE';path:string;data:unknown;idempotencyKey:string;ifMatch?:string;createdAt:string;bankNotice?:{id:string;scope:string};}
 export class DashboardApiError extends Error {
   constructor(public status:number, public code:string, message:string, public apiDetail?:string){super(message);this.name='DashboardApiError';}
 }
@@ -157,6 +157,10 @@ export function parsePending(input:string):PendingWrite|null{
     !/^\/api\/mobile\/v1\/(?:bookings(?:\/\d+)?|recurring(?:\/\d+(?:\/(?:mode|post))?)?|accounts\/[1-9]\d*\/reconcile|(?:accounts|categories|payees)(?:\/[1-9]\d*)?)$/.test(p.path)||typeof p.idempotencyKey!=='string'||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(p.idempotencyKey))
     throw new Error('Gespeicherte Serveroperation hat ein ungültiges Format.');
+  if(p.bankNotice!==undefined&&(!obj(p.bankNotice)||p.method!=='POST'||p.path!=='/api/mobile/v1/bookings'||
+    typeof p.bankNotice.id!=='string'||!/^[0-9a-f]{64}$/.test(p.bankNotice.id)||
+    typeof p.bankNotice.scope!=='string'||!/^server:[0-9a-f]{64}$/.test(p.bankNotice.scope)))
+    throw new Error('Gespeicherter Bankvorschlag ist beschädigt.');
   if(/^\/api\/mobile\/v1\/accounts\/[1-9]\d*\/reconcile$/.test(p.path)){
     if(p.method!=='POST'||!obj(p.data)||!Number.isSafeInteger(p.data.actual_balance_minor)||
       !Number.isSafeInteger(p.data.expected_balance_minor)||typeof p.data.note!=='string'||

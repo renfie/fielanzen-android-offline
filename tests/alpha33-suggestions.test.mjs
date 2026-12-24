@@ -42,7 +42,7 @@ test('both local and server booking/rule editors share viewport-aware suggestion
   assert.equal((main.match(/picker\.bindBrowse\(/g)||[]).length,3);
   assert.match(read('style.css'),/\.keyboard-aware-menu/);
   assert.match(read('src/suggestion-ui.ts'),/visualViewport/);
-  assert.match(JSON.parse(read('package.json')).version,/^(?:\d+\.\d+\.\d+|0\.1\.0-alpha\.\d+)$/);
+  assert.match(JSON.parse(read('package.json')).version,/^(?:\d+\.\d+\.\d+|0\.1\.0-alpha\.\d+|0\.2\.14-dev\.[1-9][0-9]?)$/);
 });
 
 test('browse includes every item once: five recently booked, then all others alphabetically',()=>{

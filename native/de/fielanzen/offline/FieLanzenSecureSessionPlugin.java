@@ -121,11 +121,12 @@ public class FieLanzenSecureSessionPlugin extends Plugin {
         try {
             String json=call.getString("json","");
             if(json==null||json.isEmpty()||json.length()>16000){call.reject("Zu große oder fehlende offene Serveroperation.");return;}
-            write(PENDING,json);call.resolve();
+            if(!prefs().edit().putString(PENDING,encrypt(json)).commit())throw new IllegalStateException();
+            call.resolve();
         }catch(Exception e){reject(call,e);}
     }
     @PluginMethod public void getPending(PluginCall call) {
         try{JSObject r=new JSObject();r.put("json",read(PENDING));call.resolve(r);}catch(Exception e){reject(call,e);}
     }
-    @PluginMethod public void clearPending(PluginCall call) {prefs().edit().remove(PENDING).apply();call.resolve();}
+    @PluginMethod public void clearPending(PluginCall call) {if(prefs().edit().remove(PENDING).commit())call.resolve();else call.reject("Offener Auftrag konnte nicht freigegeben werden.");}
 }

@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.14 (24 December 2026) – Bank notifications
+- Configurable bank profiles by Android package, transaction/direction phrases, payee markers and EUR amount format; local dry-run format check. No APK update required for additional compatible banks.
+- Prefill and explicitly confirm proposals into the active source; duplicate warnings, unresolved-write lock and existing server idempotency.
+- Remove fictitious test data during upgrade; preserve real mappings, clear completed history separately.
+- More prominent account balances; no dashboard change. VersionCode 21400; [Release Notes](docs/releases/v0.2.14.md).
+
 ## 0.2.13 (23 December 2026) – Subcategories in booking pickers
 - Display full server category paths (e.g. Shopping / Groceries) rather than isolated names, including deeper nested categories.
 - Search by parent, leaf or complete path; each parent and descendant remains separately selectable, and ambiguous names require explicit selection.

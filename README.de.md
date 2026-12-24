@@ -10,7 +10,8 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-**Aktuelle Version:** `0.2.13` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
+
+**Aktuelle Version:** `0.2.14` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Konten, Empfänger, Kategorien, Buchungen, Umbuchungen, Wiederholungsregeln und Auswertungen funktionieren ohne Server. Ein optionaler, ausdrücklich aktivierter Servermodus nutzt die Mobile-API des getrennt entwickelten [FieLanzen/Financisto-Dashboards](https://github.com/renfie/financisto-dashboard). Die Datenquellen werden **nicht automatisch zusammengeführt oder synchronisiert**.
 
@@ -21,6 +22,16 @@ FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript
 | Übersicht | Buchungen | Neue Buchung |
 | :---: | :---: | :---: |
 | <img src="assets/demo/overview.svg" alt="Beispiel einer Android-Übersicht mit fiktiven Kontoständen" width="255"> | <img src="assets/demo/bookings.svg" alt="Beispiel einer durchsuchbaren Buchungsliste" width="255"> | <img src="assets/demo/new-booking.svg" alt="Beispiel der Buchungserfassung" width="255"> |
+
+## Bankbenachrichtigungen einrichten
+
+1. **Mehr → Bankbenachrichtigungen → Android-Zugriff öffnen**. Den Zugriff ausdrücklich erlauben.
+2. Vorkonfiguriertes Bankprofil prüfen oder **+ Bank hinzufügen** wählen. Installierte App auswählen (alternativ exakter Paketname), Transaktionsbegriffe, Einnahmen/Ausgaben, Empfänger-Marker und EUR-Betragsformat anpassen. Mit Beispieltext unverbindlich prüfen, speichern und aktivieren.
+3. Unter **Konten & Zuordnungsregeln** pro Profil optional ein eindeutiges Standardkonto und passende Regeln speichern. Datenquellen bleiben getrennt.
+4. Eine neue Meldung unter **Buchungen → Buchungsvorschläge** prüfen und bestätigen. Nur dann entsteht eine Buchung. Optional Zuordnung merken. Bei unklarer Serverantwort den bestehenden Auftrag mit gleicher UUID klären, niemals eine neue Buchung erstellen.
+5. Verlauf unter Mehr aufklappen und erledigte Meldungen löschen. Der Zugriff kann jederzeit deaktiviert werden.
+
+Das comdirect-Profil ist vorläufig. Bankprofile sind ohne APK-Update konfigurierbar für die unterstützten EUR-Formate. Andere Formate können weitere Entwicklung erfordern. Es gibt keine vollautomatischen Buchungen, keinen Zugriff auf die Bank-API und keinen historischen Benachrichtigungsscan. Zuordnungen und Profile sind verschlüsselt auf dem Gerät und nicht Teil des Finanzbackups.
 
 ## Funktionen
 

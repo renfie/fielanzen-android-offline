@@ -588,3 +588,50 @@ html[data-theme="dark"] dialog .suggestion-browse{background:#2c3944;color:#dbc1
 html[data-theme="dark"] dialog .suggestion-browse[aria-expanded="true"]{background:#424031}
 html[data-theme="dark"] dialog .suggestion-group{color:#d7c18a;border-color:#44515b}
 html[data-theme="dark"] dialog .suggestion-empty{color:#c1cbd2}
+
+/* Notification-import test diagnostics; existing card and theme palette. */
+.bank-diagnosis h3{margin:18px 0 7px;font-size:1rem}
+.bank-diagnosis-profile{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #dce2e2;border-radius:9px;min-height:44px}
+.bank-diagnosis-profile input{width:20px;height:20px;flex-shrink:0;accent-color:#927b41}
+.bank-diagnosis-profile span{display:grid;gap:4px}
+.bank-diagnosis-profile small{color:#657078;font-size:.78rem}
+.bank-diagnosis-row{border:1px solid #dce2e2;border-radius:10px;padding:12px;margin:9px 0;overflow-wrap:anywhere}
+.bank-diagnosis-row .section-title{flex-wrap:wrap}
+.bank-diagnosis-amount{font-size:1.35rem;font-weight:700}
+.bank-diagnosis-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.86rem}
+html[data-theme="dark"] .bank-diagnosis-row,html[data-theme="dark"] .bank-diagnosis-profile{border-color:#44515b}
+html[data-theme="dark"] .bank-diagnosis-profile small{color:#aab5be}
+
+/* Test-only proposal inbox and independent booking preview. */
+.bank-suggestions h3{margin:14px 0 6px;font-size:.95rem}
+.bank-suggestions .bank-test-notice{margin:0 0 9px}
+.bank-suggestion-row{padding:10px 0;border-bottom:1px solid #dce2e2;overflow-wrap:anywhere}
+.bank-suggestion-row:last-child{border-bottom:0}
+.bank-suggestion-line{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.bank-suggestion-line>div{display:grid;gap:3px;min-width:0}
+.bank-suggestion-line small{font-size:.77rem;color:#657078}
+.bank-suggestion-amount{font-size:1.04rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bank-suggestion-row .btn-row{margin-top:8px}
+.bank-suggestion-row .btn-row .btn{min-height:44px}
+#bank-suggestion-message:empty{display:none}
+html[data-theme="dark"] .bank-suggestion-row{border-color:#44515b}
+html[data-theme="dark"] .bank-suggestion-line small{color:#aab5be}
+@media (max-width:340px){.bank-suggestion-line{flex-wrap:wrap}}
+
+/* Kontostände is a primary overview section, not a secondary filter. */
+#home-account-balances,#server-home-account-balances{border-left:4px solid #a68b43}
+#home-account-balances>.disclosure-toggle,#server-home-account-balances>.disclosure-toggle{min-height:60px;padding:8px 10px;background:#f7f4ea;border-radius:10px}
+#home-account-balances>.disclosure-toggle strong,#server-home-account-balances>.disclosure-toggle strong{font-size:1.25rem;font-weight:750;line-height:1.25}
+#home-account-balances>.disclosure-toggle small,#server-home-account-balances>.disclosure-toggle small{font-size:.87rem;font-weight:500;line-height:1.4}
+#home-account-balances .disclosure-chevron,#server-home-account-balances .disclosure-chevron{display:grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:#e8dfc7;font-size:1.65rem;font-weight:700;color:#6b5524}
+html[data-theme="dark"] #home-account-balances>.disclosure-toggle,html[data-theme="dark"] #server-home-account-balances>.disclosure-toggle{background:#383627}
+html[data-theme="dark"] #home-account-balances .disclosure-chevron,html[data-theme="dark"] #server-home-account-balances .disclosure-chevron{background:#50482f;color:#f1d88c}
+.bank-mapping{margin:12px 0}
+.bank-mapping-rule{padding:10px 0;border-bottom:1px solid #dce2e2;display:grid;gap:4px;overflow-wrap:anywhere}
+.bank-mapping-rule small{color:#657078}
+.bank-mapping-hint{margin:6px 0;color:#68562e;overflow-wrap:anywhere}
+.bank-mapping-ready{font-weight:650;color:#28664b}
+html[data-theme="dark"] .bank-mapping-rule{border-color:#44515b}
+html[data-theme="dark"] .bank-mapping-rule small{color:#aab5be}
+html[data-theme="dark"] .bank-mapping-hint{color:#dcc68c}
+html[data-theme="dark"] .bank-mapping-ready{color:#9ed6b7}
