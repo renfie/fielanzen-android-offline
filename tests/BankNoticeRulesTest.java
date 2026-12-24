@@ -46,6 +46,9 @@ public final class BankNoticeRulesTest {
         check(!BankNoticeRules.reviewTransition("open","booked",false,true),"No actual booking decision");
         check("rewe markt".equals(BankNoticeRules.mappingMerchantKey("  REWE   Markt  ")),"Mapping case and spacing");
         check("rewe".equals(BankNoticeRules.mappingMerchantKey("\u00a0REWE\u00a0")),"Unicode whitespace");
+        check("testanbieter".equals(BankNoticeRules.mappingMerchantKey("Testanbieter")),"Plain Android test merchant");
+        check("rewe markt".equals(BankNoticeRules.mappingMerchantKey("\ufeffREWE\u202f\u2007Markt\u3000")),"ECMAScript whitespace parity");
+        check("café".equals(BankNoticeRules.mappingMerchantKey("  CAFE\u0301  ")),"NFC parity");
         check(!BankNoticeRules.mappingMerchantKey("REWE").equals(BankNoticeRules.mappingMerchantKey("REWE Markt")),"Exact merchant, never prefix");
         System.out.println("Bank notification parser/profile tests passed.");
     }

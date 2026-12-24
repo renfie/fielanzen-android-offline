@@ -92,7 +92,8 @@ public class FieLanzenBankNoticePlugin extends Plugin {
         try{
             call.resolve(new JSObject(BankNoticeStore.reviewAndRemember(getContext(),call.getString("id",""),
                 call.getString("scope",""),call.getInt("expectedRevision",-1),call.getString("ruleJson","")).toString()));
-        }catch(Exception e){fail(call);}
+        }catch(BankNoticeStore.MappingFailure e){call.reject("Mapping operation failed.",e.code);}
+        catch(Exception e){call.reject("Mapping operation failed.","MAP_BRIDGE");}
     }
     @PluginMethod public void simulate(PluginCall call){
         try{

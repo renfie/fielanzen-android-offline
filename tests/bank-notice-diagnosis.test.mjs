@@ -213,3 +213,12 @@ test('native learning has a single commit for review and rule, enforces original
  assert.match(ui,/await rememberAndVerify\(scope,row\.id!,fresh\.revision,rule\)/);
  assert.match(ui,/reviewedTests=next\.rows\.filter/);
 });
+
+test('native merchant normalization uses no Android-incompatible Java regex flags and matches ECMAScript whitespace',async()=>{
+ const {merchantKey}=await import('../preview/src/bank-notice-mapping.js');
+ const rules=native('BankNoticeRules'),normalizer=rules.slice(rules.indexOf('private static boolean mappingWhitespace'),rules.indexOf('static boolean reviewTransition'));
+ assert.doesNotMatch(normalizer,/replaceAll|Pattern\.compile|\(\?U\)/);
+ for(const [input,want] of [['Testanbieter','testanbieter'],['\ufeffREWE\u202f\u2007Markt\u3000','rewe markt'],['  CAFE\u0301  ','café']])assert.equal(merchantKey(input),want);
+ assert.match(native('FieLanzenBankNoticePlugin'),/call\.reject\("Mapping operation failed\.",e\.code\)/);
+ assert.match(read('src/bank-notice-suggestions.ts'),/Fehlercode: /);
+});

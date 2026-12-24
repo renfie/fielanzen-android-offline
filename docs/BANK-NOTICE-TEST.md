@@ -1,11 +1,16 @@
 # FieLanzen Offline – Bankbenachrichtigungen (Test / diagnosis)
 
-Version: 0.2.14-dev.4 · branch: test/bank-notifications
-Android: de.fielanzen.offline · versionCode: 21304
+Version: 0.2.14-dev.5 · branch: test/bank-notifications
+Android: de.fielanzen.offline · versionCode: 21305
 
 ## Deutsch
 
 Diese experimentelle Version wird ausschließlich als signiertes GitHub-Actions-Artefakt gebaut. Sie ist kein reguläres Release. Hauptbranch und Finanzdashboard bleiben unverändert.
+
+### Neu in dev.5: Android-Speicherfehler behoben
+- Die native Normalisierung des Empfängers verwendete einen Java-spezifischen Regex-Schalter, den Androids ICU-Engine ablehnt. Diese Stelle arbeitet jetzt ohne reguläre Ausdrücke und behandelt Leerzeichen wie die Web-App.
+- Bei unerwarteten Speicherproblemen wird ein eindeutiger technischer Fehlercode ohne Finanzdaten ausgegeben. Vorhandene Diagnosen/Zuordnungen bleiben erhalten; keine echten Buchungen.
+- Wiederhole die Zuordnung für Testanbieter → Miete einmal und prüfe die Folge-Lastschrift mit anderem Betrag.
 
 ### Neu in dev.4: zuverlässiges Speichern
 
@@ -52,6 +57,9 @@ Diese experimentelle Version wird ausschließlich als signiertes GitHub-Actions-
 8. Bankprofil deaktivieren, gespeicherte Diagnose löschen und Android-Zugriff widerrufen, wenn der Test beendet ist. Eine reguläre Veröffentlichung erfolgt erst nach gesonderter Freigabe.
 
 ## English
+
+### New in dev.5
+Fix Android's ICU-incompatible merchant normalization. Unicode whitespace is now processed without regex and matches the web app. Mapping failures display a safe technical stage code. No finance records are changed.
 
 ### New in dev.4
 Learning and the simulation state are committed together; confirmation requires separate read-back of both. Failures remain visible above the submit button. A free-text payee alias is allowed in a mapping, but creates no master record and still requires review. Previously simulated clear test notifications can be reopened. Test a direct debit mapping for Testanbieter, restart the app, and send “Direct debit – different amount” (EUR 31.25) to check reuse. The dashboard remains read-only; no booking is created.

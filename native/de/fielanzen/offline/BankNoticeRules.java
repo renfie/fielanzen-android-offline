@@ -113,12 +113,28 @@ final class BankNoticeRules {
     static String eventFingerprint(String source,String key,long postTime,String content) throws Exception {
         return hash(source,key,Long.toString(postTime),content);
     }
+    /** Same whitespace set as ECMAScript String.trim and /\s/u.
+     * Android uses ICU regex; the Java-only inline flag (?U) throws there.
+     * Avoid regex entirely so the native store works on Android and the JVM. */
+    private static boolean mappingWhitespace(int cp){
+        return (cp>=0x09&&cp<=0x0d)||cp==0x20||cp==0xa0||cp==0x1680||
+            (cp>=0x2000&&cp<=0x200a)||cp==0x2028||cp==0x2029||cp==0x202f||
+            cp==0x205f||cp==0x3000||cp==0xfeff;
+    }
+    static String mappingMerchantKey(String value){
+        String normalized=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC);
+        StringBuilder result=new StringBuilder(normalized.length());
+        boolean space=false;
+        for(int i=0;i<normalized.length();){
+            int cp=normalized.codePointAt(i);i+=Character.charCount(cp);
+            if(mappingWhitespace(cp)){space=result.length()>0;continue;}
+            if(space)result.append(' ');
+            result.appendCodePoint(cp);space=false;
+        }
+        return result.toString().toLowerCase(Locale.ROOT);
+    }
     /** Diagnostic state machine: no second decision after review, except retry
      * of the same decision. Duplicate confirmation is checked natively too. */
-    static String mappingMerchantKey(String value){
-        return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC)
-            .replaceAll("(?U)\\s+"," ").trim().toLowerCase(Locale.ROOT);
-    }
     static boolean reviewTransition(String previous,String decision,boolean duplicate,boolean acknowledged){
         if(!"simulated".equals(decision)&&!"dismissed".equals(decision))return false;
         if(decision.equals(previous))return true;

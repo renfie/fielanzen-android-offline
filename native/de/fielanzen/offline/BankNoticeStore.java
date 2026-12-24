@@ -236,25 +236,35 @@ final class BankNoticeStore {
     }
     /** Save the learned rule and review state in one encrypted preferences commit.
      * A stale revision or invalid/expired notification cannot close the proposal. */
+    static final class MappingFailure extends Exception {
+        final String code;
+        MappingFailure(String code){super(code);this.code=code;}
+    }
     static synchronized JSONObject reviewAndRemember(Context context,String id,String scope,int expectedRevision,String ruleJson) throws Exception {
+        String stage="MAP_INPUT";
+        try{
         if(id==null||!id.matches("[0-9a-f]{64}")||ruleJson==null||ruleJson.length()>4000)throw new IllegalArgumentException();
         String key=mappingKey(scope);
+        stage="MAP_READ_NOTICE";
         JSONArray rows=read(context);
         JSONObject row=null;
         for(int i=0;i<rows.length();i++){
             JSONObject candidate=rows.getJSONObject(i);
             if(id.equals(candidate.getString("event"))){row=candidate;break;}
         }
+        stage="MAP_NOTICE_STATE";
         if(row==null||!"provisional".equals(row.getString("reason"))||
             row.optBoolean("possibleDuplicate",false)||row.optInt("repeatCount",0)!=0||
             !BankNoticeRules.reviewTransition(row.optString("reviewState","open"),"simulated",false,false))
             throw new IllegalStateException();
+        stage="MAP_MATCH_NAME";
         JSONObject rule=new JSONObject(ruleJson);
         String provider=row.getBoolean("test")?"test":row.getString("providerId");
         String kind=row.getString("kind"),merchant=BankNoticeRules.mappingMerchantKey(row.getString("payee"));
         if(!provider.equals(rule.getString("providerId"))||!kind.equals(rule.getString("kind"))||
             merchant.isEmpty()||!merchant.equals(BankNoticeRules.mappingMerchantKey(rule.getString("merchant"))))
             throw new IllegalArgumentException();
+        stage="MAP_READ_RULES";
         JSONObject old=getMappings(context,scope);
         JSONArray rules=old.getJSONArray("rules"),updated=new JSONArray();
         for(int i=0;i<rules.length();i++){
@@ -265,14 +275,19 @@ final class BankNoticeStore {
         }
         updated.put(rule);
         old.put("rules",updated);
+        stage="MAP_VALIDATE_RULE";
         JSONObject next=prepareMappings(context,scope,expectedRevision,old.toString());
         row.put("reviewState","simulated");
         row.put("reviewedAt",System.currentTimeMillis());
         // Encrypt both before committing. No separate review write can succeed first.
+        stage="MAP_ENCRYPT";
         String encryptedRows=encrypt(rows.toString()),encryptedMappings=encrypt(next.toString());
+        stage="MAP_COMMIT";
         if(!prefs(context).edit().putString(DATA,encryptedRows).putString(key,encryptedMappings).commit())
             throw new IllegalStateException();
+        stage="MAP_NATIVE_VERIFY";
         return getMappings(context,scope);
+        }catch(Exception e){throw new MappingFailure(stage);}
     }
     static synchronized void clear(Context context) throws Exception {
         if(!prefs(context).edit().remove(DATA).remove(IGNORED).putLong(CLEARED_AT,System.currentTimeMillis()).commit())throw new IllegalStateException();

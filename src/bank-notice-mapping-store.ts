@@ -21,10 +21,12 @@ export async function putMappings(scope:string,data:BankMappings):Promise<BankMa
 type RememberBridge=Pick<typeof bankNoticePlugin,'reviewAndRemember'|'getMappings'|'getStatus'>;
 export async function rememberAndVerify(scope:string,id:string,revision:number,rule:MerchantMapping,bridge:RememberBridge=bankNoticePlugin):Promise<BankMappings>{
   await bridge.reviewAndRemember({id,scope,expectedRevision:revision,ruleJson:JSON.stringify(rule)});
-  const [stored,status]=await Promise.all([bridge.getMappings({scope}),bridge.getStatus()]);
-  if(stored.revision<revision+1||!sameMapping(findMerchantRule(stored,rule.providerId,rule.kind,rule.merchant),rule)||
-      status.storageError||!status.rows.some(row=>row.id===id&&row.reviewState==='simulated'))
-    throw new Error('Mapping or review could not be verified');
+  const failure=(code:string)=>Object.assign(new Error('Mapping could not be verified'),{code});
+  const [stored,status]=await Promise.all([bridge.getMappings({scope}).catch(()=>{throw failure('MAP_READBACK_RULES');}),bridge.getStatus().catch(()=>{throw failure('MAP_READBACK_NOTICE');})]);
+  if(stored.revision<revision+1||!sameMapping(findMerchantRule(stored,rule.providerId,rule.kind,rule.merchant),rule))
+    throw failure('MAP_READBACK_RULES');
+  if(status.storageError||!status.rows.some(row=>row.id===id&&row.reviewState==='simulated'))
+    throw failure('MAP_READBACK_NOTICE');
   return stored;
 }
 /** Scope uses a one-way digest of the *active* credential and endpoint, not

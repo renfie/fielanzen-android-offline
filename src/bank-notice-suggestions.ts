@@ -164,8 +164,10 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
         if(status.storageError||!status.rows.some(r=>r.id===row.id&&r.reviewState==='simulated'))throw new Error('Review storage error');
         dlg.close();refreshBankNoticeSuggestions(t('Simulation abgeschlossen. Keine echte Buchung gespeichert.','Simulation completed. No real booking saved.'));
       }
-    })().catch(()=>{
-      if(dlg.isConnected)showError(rule?t('Speichern konnte nicht bestätigt werden. Keine echte Buchung. Bitte erneut versuchen; die Regel wird nicht als gespeichert gemeldet.','Saving could not be confirmed. No real booking. Retry; the rule is not reported as saved.'):t('Simulation konnte nicht bestätigt werden. Bitte erneut versuchen.','Simulation could not be confirmed. Retry.'));
+    })().catch((error:unknown)=>{
+      const raw=error&&typeof error==='object'&&'code' in error?String(error.code):'';
+      const code=/^MAP_[A-Z_]{1,40}$/.test(raw)?raw:'MAP_CLIENT';
+      if(dlg.isConnected)showError(rule?t('Zuordnung nicht bestätigt. Keine echte Buchung. Fehlercode: ','Mapping not confirmed. No real booking. Error code: ')+code:t('Simulation konnte nicht bestätigt werden. Bitte erneut versuchen.','Simulation could not be confirmed. Retry.'));
     }).finally(()=>{busy=false;submit.disabled=false;});
   });
   dlg.showModal();
