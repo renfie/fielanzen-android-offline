@@ -53,7 +53,7 @@ test('existing encrypted diagnostics gain stable opaque IDs and review state, no
 test('booking screen integrates simulation only in both modes, separate from ordinary booking dialog',()=>{
  const s=read('src/main.ts'),ui=read('src/bank-notice-suggestions.ts');
  assert.match(s,/if\(view==='bookings'\)\{\s*app\.querySelector\('#content \.intro'\)\?\.insertAdjacentHTML\('afterend',bankNoticeSuggestionsHtml\(\)\)/);
- assert.match(s,/mountBankNoticeSuggestions\(suggestions,bankPreviewChoices,active\)/);
+ assert.match(s,/mountBankNoticeSuggestions\(suggestions,bankPreviewChoices,active,bankMappingScope\)/);
  const choices=s.slice(s.indexOf('function bankPreviewChoices'),s.indexOf('function render(): void'));
  assert.match(choices,/if\(serverMode\)/);
  assert.match(choices,/categoryPathOptions\(remote\.categories\)/);
@@ -96,4 +96,70 @@ test('open proposal list includes previous dev.1 rows, separates test and real, 
  const rows=[{id:'a'.repeat(64),test:true},{id:'b'.repeat(64),test:false,reviewState:'open'},
   {id:'c'.repeat(64),test:true,reviewState:'simulated'},{id:'d'.repeat(64),test:false,reviewState:'dismissed'},{id:'bad',test:true}];
  assert.deepEqual(openSuggestions(rows).map(r=>r.id),rows.slice(0,2).map(r=>r.id));
+});
+
+test('mapping uses exact provider/direction/normalized merchant and never guesses a different master datum',async()=>{
+ const {emptyMappings,setAccountMapping,setMerchantRule,resolveMapping,findMerchantRule}=await import('../preview/src/bank-notice-mapping.js');
+ const choices={mode:'server',accounts:[{id:1,name:'Testkonto',currency:'EUR',active:true,decimals:2}],
+  categories:[{id:7,name:'Einkauf / Lebensmittel',kind:'expense'},{id:8,name:'Gehalt',kind:'income'}],
+  payees:[{id:9,name:'REWE Markt'}],categoryUsage:new Map(),payeeUsage:new Map()};
+ const row={test:true,providerId:'test',kind:'expense',amountMinor:4285,postedAt:new Date(2026,11,24,16,6).getTime(),payee:' REWE ',reason:'provisional',repeatCount:0,possibleDuplicate:false};
+ let m=setAccountMapping(emptyMappings(),'test',{id:1,name:'Testkonto'});
+ const rule={providerId:'test',kind:'expense',merchant:'rewe',category:{id:7,name:'Einkauf / Lebensmittel'},payee:{id:9,name:'REWE Markt'}};
+ m=setMerchantRule(m,rule);
+ const result=resolveMapping(row,m,choices);
+ assert.equal(result.ready,true);
+ assert.equal(result.input.accountId,1);
+ assert.equal(result.input.categoryId,7);
+ assert.equal(result.input.payee,'REWE Markt');
+ assert.equal(findMerchantRule(m,'test','expense','  REWE  '),rule);
+ for(const changed of [{test:false,providerId:'comdirect'},{kind:'income'},{payee:'REWE Express'},{payee:''}]){
+  const next=resolveMapping({...row,...changed},m,choices);
+  assert.equal(next.input.categoryId,0);assert.equal(next.ready,false);
+ }
+ for(const changed of [{possibleDuplicate:true},{repeatCount:2},{reason:'multiple_amounts'},{amountMinor:null}]){
+  assert.equal(resolveMapping({...row,...changed},m,choices).ready,false);
+ }
+ const stale=resolveMapping(row,m,{...choices,categories:[{id:7,name:'Andere Kategorie',kind:'expense'}]});
+ assert.equal(stale.stale,true);assert.equal(stale.input.categoryId,0);assert.equal(stale.ready,false);
+ const inactive=resolveMapping(row,m,{...choices,accounts:[{...choices.accounts[0],active:false}]});
+ assert.equal(inactive.input.accountId,0);assert.equal(inactive.ready,false);
+ const duplicateRules={...m,rules:[rule,{...rule,merchant:'REWE'}]};
+ assert.equal(resolveMapping(row,duplicateRules,choices).ready,false);
+});
+test('learning requires an explicit valid input and known original direction, rejects ambiguity and maps test separately',async()=>{
+ const {learnedRule,canLearnMapping}=await import('../preview/src/bank-notice-mapping.js');
+ const row={test:true,providerId:'test',kind:'expense',amountMinor:4285,postedAt:new Date(2026,11,24,16,6).getTime(),payee:'REWE',reason:'provisional',repeatCount:0,possibleDuplicate:false};
+ const choices={mode:'local',accounts:[{id:1,name:'Girokonto',currency:'EUR',decimals:2,active:true}],categories:[{id:7,name:'Lebensmittel',kind:'expense'}],payees:[{id:9,name:'REWE Markt'}],categoryUsage:new Map(),payeeUsage:new Map()};
+ const input={kind:'expense',amount:'42,85',date:'2026-12-24',accountId:1,categoryId:7,categoryText:'Lebensmittel',payee:'REWE Markt',note:'',acknowledgeDuplicate:false};
+ assert.equal(canLearnMapping(row),true);
+ assert.deepEqual(learnedRule(row,input,choices),{providerId:'test',kind:'expense',merchant:'REWE',category:{id:7,name:'Lebensmittel'},payee:{id:9,name:'REWE Markt'}});
+ assert.equal(learnedRule(row,{...input,payee:'REWE'},choices).payee,null);
+ assert.equal(learnedRule(row,{...input,payee:'Unbekannt'},choices),null);
+ assert.equal(learnedRule({...row,possibleDuplicate:true},input,choices),null);
+ assert.equal(learnedRule({...row,reason:'unknown_direction'},input,choices),null);
+ assert.equal(learnedRule({...row,test:false,providerId:'comdirect'},input,choices).providerId,'comdirect');
+});
+test('mapping scopes are distinct per server and credential; mapping store is separately encrypted and CAS protected',async()=>{
+ const {serverMappingScope}=await import('../preview/src/bank-notice-mapping-store.js');
+ const base=await serverMappingScope('https://example.invalid','fake-key-A');
+ assert.match(base,/^server:[0-9a-f]{64}$/);
+ assert.equal(base,await serverMappingScope('https://example.invalid','fake-key-A'));
+ assert.notEqual(base,await serverMappingScope('https://example.invalid','fake-key-B'));
+ assert.notEqual(base,await serverMappingScope('https://other.invalid','fake-key-A'));
+ const store=native('BankNoticeStore'),bridge=native('FieLanzenBankNoticePlugin'),main=read('src/main.ts');
+ assert.match(store,/MAPPING_PREFIX="encrypted_mapping_"/);
+ assert.match(store,/putString\(key,encrypt\(next\.toString\(\)\)\)/);
+ assert.match(store,/old\.getInt\("revision"\)!=expectedRevision/);
+ assert.match(store,/scope\.matches\("local\|server:\[0-9a-f\]\{64\}"\)/);
+ assert.match(store,/mappingProvider\(String id\).*"test"\.equals\(id\)\|\|BankNoticeProfiles\.byId\(id\)!=null/);
+ assert.match(bridge,/putMappings\(PluginCall call\)/);
+ assert.match(main,/return serverMappingScope\(server,credentials\.token\)/);
+ assert.doesNotMatch(read('src/bank-notice-mapping-ui.ts'),/fetch\(|createPendingWrite\(|issueServerWrite\(|saveBooking\(|addPayee\(/);
+});
+test('both overview account-balance headers use a scoped, prominent style without affecting other disclosures',()=>{
+ const css=read('style.css');
+ assert.match(css,/#home-account-balances>.disclosure-toggle strong,#server-home-account-balances>.disclosure-toggle strong\{font-size:1\.25rem;font-weight:750/);
+ assert.match(css,/#home-account-balances \.disclosure-chevron,#server-home-account-balances \.disclosure-chevron\{.*min-width:40px/);
+ assert.match(css,/html\[data-theme="dark"\] #home-account-balances>.disclosure-toggle/);
 });

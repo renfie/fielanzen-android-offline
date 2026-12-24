@@ -69,6 +69,78 @@ final class BankNoticeStore {
         cipher.init(Cipher.DECRYPT_MODE,secret(false),new GCMParameterSpec(128,combined,0,12));
         return new String(cipher.doFinal(combined,12,combined.length-12),StandardCharsets.UTF_8);
     }
+    // Zuordnungsregeln bleiben getrennt von der kurzlebigen Diagnose.
+    private static final String MAPPING_PREFIX="encrypted_mapping_";
+    private static String mappingKey(String scope){
+        if(scope==null||!scope.matches("local|server:[0-9a-f]{64}"))throw new IllegalArgumentException();
+        return MAPPING_PREFIX+scope;
+    }
+    private static boolean mappingProvider(String id){return "test".equals(id)||BankNoticeProfiles.byId(id)!=null;}
+    private static String bounded(JSONObject object,String key,int max) throws Exception {
+        Object value=object.get(key);
+        if(!(value instanceof String)||((String)value).trim().isEmpty()||((String)value).length()>max)throw new IllegalArgumentException();
+        return (String)value;
+    }
+    private static void mappingRef(JSONObject ref) throws Exception {
+        Object raw=ref.get("id");
+        if(!(raw instanceof Number))throw new IllegalArgumentException();
+        double id=((Number)raw).doubleValue();
+        if(id<=0||id>9007199254740991d||id!=Math.floor(id))throw new IllegalArgumentException();
+        bounded(ref,"name",500);
+        if(ref.length()!=2)throw new IllegalArgumentException();
+    }
+    private static void validateMappings(JSONObject data) throws Exception {
+        if(data.length()!=3||data.getInt("revision")<0)throw new IllegalArgumentException();
+        JSONArray accounts=data.getJSONArray("accounts"),rules=data.getJSONArray("rules");
+        if(accounts.length()>32||rules.length()>100)throw new IllegalArgumentException();
+        java.util.HashSet<String> seen=new java.util.HashSet<>();
+        for(int i=0;i<accounts.length();i++){
+            JSONObject row=accounts.getJSONObject(i);
+            String provider=bounded(row,"providerId",80);
+            if(row.length()!=2||!mappingProvider(provider)||!seen.add(provider))throw new IllegalArgumentException();
+            mappingRef(row.getJSONObject("account"));
+        }
+        seen.clear();
+        for(int i=0;i<rules.length();i++){
+            JSONObject row=rules.getJSONObject(i);
+            String provider=bounded(row,"providerId",80),kind=bounded(row,"kind",20),merchant=bounded(row,"merchant",100);
+            if(row.length()!=5||!mappingProvider(provider)||(!"expense".equals(kind)&&!"income".equals(kind)))throw new IllegalArgumentException();
+            String normalized=BankNoticeRules.mappingMerchantKey(merchant);
+            if(normalized.isEmpty())throw new IllegalArgumentException();
+            String key=provider+"\n"+kind+"\n"+normalized;
+            if(!seen.add(key))throw new IllegalArgumentException();
+            mappingRef(row.getJSONObject("category"));
+            if(!row.isNull("payee"))mappingRef(row.getJSONObject("payee"));
+        }
+    }
+    static synchronized JSONObject getMappings(Context context,String scope) throws Exception {
+        String data=prefs(context).getString(mappingKey(scope),null);
+        if(data==null)return new JSONObject().put("revision",0).put("accounts",new JSONArray()).put("rules",new JSONArray());
+        JSONObject result=new JSONObject(decrypt(data));
+        validateMappings(result);
+        return result;
+    }
+    /** Compare-and-swap prevents a stale editor/learning action overwriting newer rules. */
+    static synchronized JSONObject putMappings(Context context,String scope,int expectedRevision,String json) throws Exception {
+        String key=mappingKey(scope);
+        if(json==null||json.length()>160000||expectedRevision<0)throw new IllegalArgumentException();
+        JSONObject old=getMappings(context,scope),next=new JSONObject(json);
+        if(old.getInt("revision")!=expectedRevision||expectedRevision==Integer.MAX_VALUE||next.getInt("revision")!=expectedRevision)
+            throw new IllegalStateException();
+        validateMappings(next);
+        if(!prefs(context).contains(key)){
+            int scopes=0;for(String item:prefs(context).getAll().keySet())if(item.startsWith(MAPPING_PREFIX))scopes++;
+            if(scopes>=32)throw new IllegalStateException();
+        }
+        next.put("revision",expectedRevision+1);
+        if(!prefs(context).edit().putString(key,encrypt(next.toString())).commit())throw new IllegalStateException();
+        return next;
+    }
+    static synchronized void clearAllMappings(Context context) throws Exception {
+        SharedPreferences.Editor editor=prefs(context).edit();
+        for(String key:prefs(context).getAll().keySet())if(key.startsWith(MAPPING_PREFIX))editor.remove(key);
+        if(!editor.commit())throw new IllegalStateException();
+    }
     private static void write(Context context,JSONArray rows) throws Exception {
         SharedPreferences.Editor editor=prefs(context).edit();
         if(rows.length()==0)editor.remove(DATA);else editor.putString(DATA,encrypt(rows.toString()));

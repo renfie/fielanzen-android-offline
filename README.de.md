@@ -10,7 +10,7 @@
 
 **Copyright © 2026 René Fieler (RenFie)** · Lizenziert unter [GNU GPL v2 ausschließlich](LICENSE).
 
-> **Experimenteller Testbranch:** `test/bank-notifications` enthält eine separate signierte Diagnose- und Buchungsvorschlags-Test-APK, kein öffentliches Release. Das letzte stabile Release bleibt 0.2.13. Siehe [Testanleitung](docs/BANK-NOTICE-TEST.md).
+> **Experimenteller Testbranch:** `test/bank-notifications` enthält eine separate signierte Diagnose-, Buchungsvorschlags- und Zuordnungs-Test-APK, kein öffentliches Release. Das letzte stabile Release bleibt 0.2.13. Siehe [Testanleitung](docs/BANK-NOTICE-TEST.md).
 
 **Aktuelle Version:** `0.2.13` · **Release:** reguläre Version · **Android-Paketkennung:** `de.fielanzen.offline`
 

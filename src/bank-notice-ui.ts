@@ -4,11 +4,12 @@
 import {registerPlugin} from '@capacitor/core';
 import {runningNatively} from './file-export.js';
 import {uiEnglish} from './i18n.js';
+import type {BankMappings} from './bank-notice-mapping.js';
 
 type Fixture='card'|'debit'|'income'|'duplicate';
 export type BankNoticeResult={id?:string;reviewState?:'open'|'simulated'|'dismissed';reviewedAt?:number;test:boolean;providerId:string;title:string;text:string;kind:'expense'|'income'|'unknown';
   payee:string;amountMinor:number|null;reason:string;repeatCount:number;possibleDuplicate:boolean;postedAt:number;receivedAt:number};
-export type Profile={id:string;name:string;enabled:boolean};
+export type Profile={id:string;name:string;enabled:boolean;packageName?:string;formatVerified?:boolean};
 export type BankNoticeStatus={accessGranted:boolean;connected:boolean;canPost:boolean;profiles:Profile[];rows:Result[];ignored:number;failures:number;storageError:boolean};
 type Result=BankNoticeResult;
 type Status=BankNoticeStatus;
@@ -17,6 +18,9 @@ interface NativeBankNotice {
   openAccessSettings():Promise<void>;
   setProfileEnabled(options:{id:string;enabled:boolean}):Promise<Status>;
   clear():Promise<Status>;
+  getMappings(options:{scope:string}):Promise<BankMappings>;
+  putMappings(options:{scope:string;expectedRevision:number;json:string}):Promise<BankMappings>;
+  clearAllMappings():Promise<void>;
   reviewSuggestion(options:{id:string;decision:'simulated'|'dismissed';acknowledgeDuplicate?:boolean}):Promise<Status>;
   simulate(options:{type:Fixture}):Promise<Result>;
   postFixture(options:{type:Fixture}):Promise<void>;
@@ -34,14 +38,15 @@ export function bankNoticeSettingsHtml():string{
   return `<details class="card account-disclosure bank-diagnosis" id="bank-notice-settings" ${expanded?'open':''}>
     <summary class="disclosure-toggle"><span><strong>${t('Automatischer Buchungsimport','Automatic booking import')}</strong><small>${t('Test- und Diagnosemodus · keine echten Buchungen','Test and diagnostic mode · no real bookings')}</small></span><span class="disclosure-chevron">⌄</span></summary>
     <div class="disclosure-body">
-      <p class="notice"><strong>${t('Entwicklungsversion – Vorschläge und Diagnose','Development build – suggestions and diagnosis')}</strong><br>${t('Es werden keine Finanzbuchungen angelegt oder übertragen. Buchungsvorschläge findest du unter Buchungen. Bankformate sind noch nicht verifiziert.','No financial bookings are created or transmitted. Find suggestions under Bookings. Bank formats have not been verified yet.')}</p>
+      <p class="notice"><strong>${t('Entwicklungsversion – Zuordnung und Vorschläge','Development build – mapping and suggestions')}</strong><br>${t('Es werden keine Finanzbuchungen angelegt oder übertragen. Buchungsvorschläge findest du unter Buchungen. Bankformate sind noch nicht verifiziert.','No financial bookings are created or transmitted. Find suggestions under Bookings. Bank formats have not been verified yet.')}</p>
       <h3>${t('Android-Benachrichtigungszugriff','Android notification access')}</h3>
       <p class="muted small">${t('Android erlaubt dem Dienst grundsätzlich Zugriff auf Benachrichtigungen. FieLanzen wertet nur ausdrücklich aktivierte, unterstützte Bank-Apps und eigene Testmeldungen aus. Andere Apps und erkennbare Sicherheitsmeldungen werden ignoriert.','Android grants the service access to notifications in general. FieLanzen only processes explicitly enabled, supported bank apps and its own test notifications. Other apps and recognizable security messages are ignored.')}</p>
       <div id="bank-notice-status" role="status" aria-live="polite" class="muted small">${t('Status wird geladen …','Loading status …')}</div>
       <div class="btn-row"><button type="button" class="btn primary" data-bank-command="access">${t('Benachrichtigungszugriff öffnen','Open notification access')}</button><button type="button" class="btn secondary" data-bank-command="refresh">${t('Status aktualisieren','Refresh status')}</button></div>
       <h3>${t('Bankprofile','Bank profiles')}</h3>
-      <p class="muted small">${t('Bank für Diagnose einzeln freigeben. Weitere Bankprofile können ergänzt werden; nicht unterstützte Apps werden nicht ausgewertet.','Enable each bank profile individually. More profiles can be added; unsupported apps are not processed.')}</p>
+      <p class="muted small">${t('Bank für Diagnose einzeln freigeben. Die bankspezifischen Formate sind im Profilcode hinterlegt; weitere Bankprofile können ergänzt werden. Nicht unterstützte Apps werden nicht ausgewertet.','Enable each bank profile individually. Bank-specific formats are defined in the profile code; more profiles can be added. Unsupported apps are not processed.')}</p>
       <div id="bank-notice-profiles"></div>
+      <div id="bank-mapping-settings"></div>
       <h3>${t('Testnachrichten','Test notifications')}</h3>
       <label class="field">${t('Beispiel auswählen','Choose example')}<select id="bank-notice-fixture">
         ${([['card',t('Kartenzahlung','Card payment')],['debit',t('Lastschrift','Direct debit')],['income',t('Geldeingang','Incoming payment')],['duplicate',t('Doppelte Meldung','Duplicate notification')]] as [Fixture,string][]).map(([v,label])=>`<option value="${v}" ${fixture===v?'selected':''}>${esc(label)}</option>`).join('')}
@@ -51,7 +56,7 @@ export function bankNoticeSettingsHtml():string{
       <div id="bank-notice-simulation" aria-live="polite">${simulated?resultHtml(simulated,t('In-App-Simulation','In-app simulation')):''}</div>
       <div id="bank-notice-message" role="status" aria-live="polite" class="muted small"></div>
       <h3>${t('Erfasste Meldungen','Captured notifications')}</h3>
-      <p class="muted small">${t('Nur lokal verschlüsselt, höchstens 30 Einträge. Beim Zugriff werden Einträge älter als sieben Tage entfernt. Diagnose enthält eventuell persönliche Daten: vor dem Teilen prüfen.','Encrypted on this device only, up to 30 entries. Entries older than seven days are removed on access. Diagnostics may contain personal data: review before sharing.')}</p>
+      <p class="muted small">${t('Nur lokal verschlüsselt, höchstens 30 Einträge. Beim Zugriff werden Einträge älter als sieben Tage entfernt. Diagnose enthält eventuell persönliche Daten: vor dem Teilen prüfen. Gespeicherte Zuordnungen bleiben beim Löschen der Diagnose erhalten.','Encrypted on this device only, up to 30 entries. Entries older than seven days are removed on access. Diagnostics may contain personal data: review before sharing. Clearing diagnostics retains saved mappings.')}</p>
       <div class="btn-row"><button type="button" class="btn secondary" data-bank-command="refresh">${t('Meldungen aktualisieren','Refresh notifications')}</button><button type="button" class="btn danger" data-bank-command="clear">${t('Diagnose löschen','Clear diagnosis')}</button></div>
       <div id="bank-notice-rows"></div>
     </div>
@@ -101,7 +106,7 @@ export function mountBankNoticeSettings(root:HTMLDetailsElement,active:()=>boole
     statusEl.textContent=(status.accessGranted?t('Android-Zugriff erteilt','Android access granted'):t('Android-Zugriff fehlt','Android access not granted'))+' · '+
       (status.connected?t('Dienst verbunden','Listener connected'):t('Dienst nicht verbunden','Listener disconnected'))+' · '+
       (status.canPost?t('Testmeldungen erlaubt','Test notifications allowed'):t('Senden noch nicht erlaubt','Sending not permitted yet'));
-    profiles.innerHTML=status.profiles.map(p=>`<label class="bank-diagnosis-profile"><input type="checkbox" data-bank-profile="${esc(p.id)}" ${p.enabled?'checked':''}><span><strong>${esc(p.name)}</strong><small>${p.enabled?t('Diagnose aktiviert','Diagnosis enabled'):t('Deaktiviert','Disabled')}</small></span></label>`).join('');
+    profiles.innerHTML=status.profiles.map(p=>`<label class="bank-diagnosis-profile"><input type="checkbox" data-bank-profile="${esc(p.id)}" ${p.enabled?'checked':''}><span><strong>${esc(p.name)}</strong><small>${p.enabled?t('Diagnose aktiviert','Diagnosis enabled'):t('Deaktiviert','Disabled')} · ${p.formatVerified?t('Format verifiziert','Format verified'):t('Format vorläufig','Provisional format')}</small>${p.packageName?`<small>${esc(p.packageName)}</small>`:''}</span></label>`).join('');
     const profileNames=new Map(status.profiles.map(p=>[p.id,p.name]));
     rows.innerHTML=(status.storageError?`<p class="error">${t('Verschlüsselte Diagnose konnte nicht gelesen werden. Sie kann gelöscht werden.','Encrypted diagnostics could not be read. You can clear them.')}</p>`:'')+
       `<p class="muted small">${t('Erfasste Meldungen','Captured notifications')}: ${esc(status.rows.length)} · ${t('Nicht passende Bankmeldungen ignoriert','Nonmatching bank notifications ignored')}: ${esc(status.ignored)}${status.failures?(' · '+t('Speicherfehler (seit Dienststart)','Storage errors (since service start)')+': '+esc(status.failures)):''}</p>`+

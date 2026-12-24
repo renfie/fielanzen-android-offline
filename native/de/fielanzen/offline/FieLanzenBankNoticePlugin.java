@@ -41,6 +41,7 @@ public class FieLanzenBankNoticePlugin extends Plugin {
         for(BankNoticeProfiles.Profile profile:BankNoticeProfiles.ALL){
             JSONObject row=new JSONObject();
             row.put("id",profile.id);row.put("name",profile.name);
+            row.put("packageName",profile.packageName);row.put("formatVerified",profile.formatVerified);
             row.put("enabled",BankNoticeStore.enabled(getContext(),profile.id));
             profiles.put(row);
         }
@@ -66,6 +67,19 @@ public class FieLanzenBankNoticePlugin extends Plugin {
     }
     @PluginMethod public void clear(PluginCall call){
         try{BankNoticeStore.clear(getContext());call.resolve(status());}catch(Exception e){fail(call);}
+    }
+    @PluginMethod public void getMappings(PluginCall call){
+        try{call.resolve(new JSObject(BankNoticeStore.getMappings(getContext(),call.getString("scope","")).toString()));}
+        catch(Exception e){fail(call);}
+    }
+    @PluginMethod public void putMappings(PluginCall call){
+        try{call.resolve(new JSObject(BankNoticeStore.putMappings(getContext(),call.getString("scope",""),
+            call.getInt("expectedRevision",-1),call.getString("json","")).toString()));}
+        catch(Exception e){fail(call);}
+    }
+    @PluginMethod public void clearAllMappings(PluginCall call){
+        try{BankNoticeStore.clearAllMappings(getContext());call.resolve();}
+        catch(Exception e){fail(call);}
     }
     @PluginMethod public void reviewSuggestion(PluginCall call){
         try{

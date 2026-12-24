@@ -42,6 +42,9 @@ public final class BankNoticeRulesTest {
         check(!BankNoticeRules.reviewTransition("simulated","dismissed",false,false),"Reviewed cannot change");
         check(!BankNoticeRules.reviewTransition("dismissed","simulated",false,false),"Dismissed cannot simulate");
         check(!BankNoticeRules.reviewTransition("open","booked",false,true),"No actual booking decision");
+        check("rewe markt".equals(BankNoticeRules.mappingMerchantKey("  REWE   Markt  ")),"Mapping case and spacing");
+        check("rewe".equals(BankNoticeRules.mappingMerchantKey("\u00a0REWE\u00a0")),"Unicode whitespace");
+        check(!BankNoticeRules.mappingMerchantKey("REWE").equals(BankNoticeRules.mappingMerchantKey("REWE Markt")),"Exact merchant, never prefix");
         System.out.println("Bank notification parser/profile tests passed.");
     }
 }

@@ -617,3 +617,21 @@ html[data-theme="dark"] .bank-diagnosis-profile small{color:#aab5be}
 html[data-theme="dark"] .bank-suggestion-row{border-color:#44515b}
 html[data-theme="dark"] .bank-suggestion-line small{color:#aab5be}
 @media (max-width:340px){.bank-suggestion-line{flex-wrap:wrap}}
+
+/* Kontostände is a primary overview section, not a secondary filter. */
+#home-account-balances,#server-home-account-balances{border-left:4px solid #a68b43}
+#home-account-balances>.disclosure-toggle,#server-home-account-balances>.disclosure-toggle{min-height:60px;padding:8px 10px;background:#f7f4ea;border-radius:10px}
+#home-account-balances>.disclosure-toggle strong,#server-home-account-balances>.disclosure-toggle strong{font-size:1.25rem;font-weight:750;line-height:1.25}
+#home-account-balances>.disclosure-toggle small,#server-home-account-balances>.disclosure-toggle small{font-size:.87rem;font-weight:500;line-height:1.4}
+#home-account-balances .disclosure-chevron,#server-home-account-balances .disclosure-chevron{display:grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:#e8dfc7;font-size:1.65rem;font-weight:700;color:#6b5524}
+html[data-theme="dark"] #home-account-balances>.disclosure-toggle,html[data-theme="dark"] #server-home-account-balances>.disclosure-toggle{background:#383627}
+html[data-theme="dark"] #home-account-balances .disclosure-chevron,html[data-theme="dark"] #server-home-account-balances .disclosure-chevron{background:#50482f;color:#f1d88c}
+.bank-mapping{margin:12px 0}
+.bank-mapping-rule{padding:10px 0;border-bottom:1px solid #dce2e2;display:grid;gap:4px;overflow-wrap:anywhere}
+.bank-mapping-rule small{color:#657078}
+.bank-mapping-hint{margin:6px 0;color:#68562e;overflow-wrap:anywhere}
+.bank-mapping-ready{font-weight:650;color:#28664b}
+html[data-theme="dark"] .bank-mapping-rule{border-color:#44515b}
+html[data-theme="dark"] .bank-mapping-rule small{color:#aab5be}
+html[data-theme="dark"] .bank-mapping-hint{color:#dcc68c}
+html[data-theme="dark"] .bank-mapping-ready{color:#9ed6b7}

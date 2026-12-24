@@ -114,6 +114,10 @@ final class BankNoticeRules {
     }
     /** Diagnostic state machine: no second decision after review, except retry
      * of the same decision. Duplicate confirmation is checked natively too. */
+    static String mappingMerchantKey(String value){
+        return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC)
+            .replaceAll("(?U)\\s+"," ").trim().toLowerCase(Locale.ROOT);
+    }
     static boolean reviewTransition(String previous,String decision,boolean duplicate,boolean acknowledged){
         if(!"simulated".equals(decision)&&!"dismissed".equals(decision))return false;
         if(decision.equals(previous))return true;

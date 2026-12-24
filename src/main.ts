@@ -49,11 +49,13 @@ import {monthFromIndex,monthIndex} from './monthly-api.js';
 import {bankNoticeSettingsHtml,mountBankNoticeSettings,refreshBankNoticeSettings} from './bank-notice-ui.js';
 import {bankNoticeSuggestionsHtml,mountBankNoticeSuggestions,refreshBankNoticeSuggestions} from './bank-notice-suggestions.js';
 import type {PreviewChoices} from './bank-notice-preview.js';
+import {mountBankMappingSettings} from './bank-notice-mapping-ui.js';
+import {serverMappingScope} from './bank-notice-mapping-store.js';
 import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.14-dev.2';
+export const APP_VERSION='0.2.14-dev.3';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -1824,6 +1826,15 @@ async function toggleAppLock(enabled:boolean):Promise<void>{
   }catch(e){appLockError=e instanceof Error?e.message:String(e);render();}
   finally{appUnlockInProgress=false;if(document.visibilityState==='hidden')backgroundApp();}
 }
+/** Mapping scope does not expose a credential to the mapping store. */
+async function bankMappingScope():Promise<string>{
+  if(!serverMode)return 'local';
+  const server=normalizeDashboardUrl(remote.server);
+  const credentials=await secureSession().getToken();
+  if(!serverMode||normalizeDashboardUrl(remote.server)!==server||normalizeDashboardUrl(credentials.server)!==server||!credentials.token)
+    throw new Error('No matching active dashboard credential');
+  return serverMappingScope(server,credentials.token);
+}
 /** Read-only snapshot of the active source for test-only suggestions. */
 function bankPreviewChoices():PreviewChoices{
   if(serverMode){
@@ -1861,13 +1872,19 @@ function render(): void {
       const mode=serverMode;
       const source=remote.server;
       const active=()=>appUnlocked&&backgroundStamp===null&&view==='bookings'&&document.visibilityState!=='hidden'&&serverMode===mode&&(!mode||remote.server===source);
-      mountBankNoticeSuggestions(suggestions,bankPreviewChoices,active);
+      mountBankNoticeSuggestions(suggestions,bankPreviewChoices,active,bankMappingScope);
     }
   }
   if(view==='settings'){
     app.querySelector('#content .intro')?.insertAdjacentHTML('afterend',bankNoticeSettingsHtml());
     const bankSettings=app.querySelector<HTMLDetailsElement>('#bank-notice-settings');
-    if(bankSettings)mountBankNoticeSettings(bankSettings,()=>appUnlocked&&backgroundStamp===null&&view==='settings'&&document.visibilityState!=='hidden');
+    const mode=serverMode,source=remote.server;
+    const active=()=>appUnlocked&&backgroundStamp===null&&view==='settings'&&document.visibilityState!=='hidden'&&serverMode===mode&&(!mode||remote.server===source);
+    if(bankSettings){
+      mountBankNoticeSettings(bankSettings,active);
+      const mapping=bankSettings.querySelector<HTMLElement>('#bank-mapping-settings');
+      if(mapping)mountBankMappingSettings(mapping,bankPreviewChoices,bankMappingScope,active);
+    }
   }
   app.querySelectorAll<HTMLDetailsElement>('details[data-master-section]').forEach(d=>{if(openMasterSections.includes(d.dataset.masterSection))d.open=true;});
   app.querySelectorAll<HTMLInputElement>('input[data-master-search]').forEach(input=>{

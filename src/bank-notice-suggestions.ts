@@ -3,9 +3,11 @@
 // See LICENSE for the complete license text.
 
 import {bankNoticePlugin,bankNoticeAvailable,type BankNoticeResult,type BankNoticeStatus} from './bank-notice-ui.js';
-import {checkPreview,openSuggestions,prefillPreview,previewAccounts,type PreviewChoices,type PreviewInput} from './bank-notice-preview.js';
+import {checkPreview,openSuggestions,previewAccounts,type PreviewChoices,type PreviewInput} from './bank-notice-preview.js';
 import {attachDialogSuggestions,exactSuggestion,suggestionMenuHtml,type SuggestionOption} from './suggestion-ui.js';
 import {uiEnglish} from './i18n.js';
+import {canLearnMapping,emptyMappings,findMerchantRule,learnedRule,resolveMapping,setMerchantRule,type BankMappings} from './bank-notice-mapping.js';
+import {getMappings,putMappings,type MappingScope} from './bank-notice-mapping-store.js';
 const t=(de:string,en:string)=>uiEnglish()?en:de;
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const localDate=(ms:number)=>Number.isFinite(ms)?new Date(ms).toLocaleString(uiEnglish()?'en-GB':'de-DE'):'';
@@ -23,16 +25,18 @@ export function bankNoticeSuggestionsHtml():string{
     <p id="bank-suggestion-message" class="small" role="status" aria-live="polite"></p>
     <div id="bank-suggestion-list"></div></div></details>`:'';
 }
-function rowHtml(row:BankNoticeResult,provider:string):string{
+function rowHtml(row:BankNoticeResult,provider:string,assignment:ReturnType<typeof resolveMapping>):string{
   return `<article class="bank-suggestion-row">
     <div class="bank-suggestion-line"><div><strong>${esc(row.payee||t('Empfänger nicht erkannt','Payee not recognized'))}</strong><small>${esc(provider)} · ${esc(kindLabel(row))}</small><small>${esc(localDate(row.postedAt))}</small></div>
     <strong class="bank-suggestion-amount ${row.kind==='income'?'income':row.kind==='expense'?'expense':''}">${esc(amountLabel(row))}</strong></div>
     ${row.possibleDuplicate?`<p class="warning small">${t('Mögliches Duplikat – vor Übernahme prüfen.','Possible duplicate – review before accepting.')}</p>`:''}
+    ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
+    ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständig zugeordnet – nur Simulation','Fully mapped – simulation only')}</p>`:assignment.stale?`<p class="warning small">${t('Zuordnung veraltet – bitte prüfen','Mapping outdated – review required')}</p>`:''}
     ${row.reason!=='provisional'?`<p class="warning small">${t('Erkennung nicht eindeutig – fehlende Angaben ergänzen.','Recognition ambiguous – complete missing details.')}</p>`:''}
     <div class="btn-row"><button type="button" class="btn primary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="review">${t('Prüfen','Review')}</button>
     <button type="button" class="btn secondary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="dismissed">${t('Verwerfen','Dismiss')}</button></div></article>`;
 }
-function attachPicker(dlg:HTMLDialogElement,input:HTMLInputElement,menu:HTMLDivElement,
+export function attachPicker(dlg:HTMLDialogElement,input:HTMLInputElement,menu:HTMLDivElement,
   options:()=>readonly SuggestionOption[],usage:ReadonlyMap<number,number>,onChoice:(value:SuggestionOption)=>void,onInput:()=>void):()=>void{
   const picker=attachDialogSuggestions(dlg,input,menu);
   let modified=false;
@@ -71,24 +75,29 @@ function previewError(code:string):string{
 }
 /** A completely separate dialog. It shares the normal picker UI but never calls
  * the ordinary booking editors, finance stores or dashboard write functions. */
-function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>PreviewChoices,active:()=>boolean):void{
+function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>PreviewChoices,active:()=>boolean,mappings:BankMappings,scope:string,getScope:MappingScope):void{
   if(!active()||!row.id||document.querySelector('#bank-suggestion-preview[open]'))return;
-  const initial=prefillPreview(row);
   const choices=getChoices();
+  const assignment=resolveMapping(row,mappings,choices);
+  const initial=assignment.input;
   const accounts=previewAccounts(choices);
   const dlg=document.createElement('dialog');dlg.id='bank-suggestion-preview';
   dlg.innerHTML=`<div class="modal-head"><h2>${t('Buchungsvorschlag prüfen','Review booking suggestion')}</h2><button type="button" class="btn text close-modal" aria-label="${t('Schließen','Close')}">✕</button></div>
     <form class="modal-body" novalidate>
     <p class="notice"><strong>${t('Test – keine echte Buchung','Test – no real booking')}</strong><br>${esc(provider)} · ${esc(choices.mode==='server'?t('Stammdaten vom Dashboard (nur lesen)','Dashboard master data (read only)'):t('Lokale Stammdaten (nur lesen)','Local master data (read only)'))}</p>
     <div id="bank-preview-error" role="alert"></div>
+    ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${t('Aus gespeicherten Zuordnungen vorausgefüllt','Prefilled from saved mappings')}: ${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
+    ${assignment.stale?`<p class="warning small">${t('Stammdaten einer Zuordnung haben sich geändert. Bitte neu auswählen.','Mapping master data changed. Choose again.')}</p>`:''}
+    ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständige automatische Zuordnung simuliert. Bitte weiterhin prüfen und bestätigen.','Complete automatic assignment simulated. Review and confirm.')}</p>`:''}
     <div class="form-grid"><label class="field">${t('Art','Type')}<select id="bank-preview-kind"><option value="">${t('Bitte wählen','Please select')}</option><option value="expense" ${initial.kind==='expense'?'selected':''}>${t('Ausgabe','Expense')}</option><option value="income" ${initial.kind==='income'?'selected':''}>${t('Einnahme','Income')}</option></select></label>
     <label class="field">${t('Betrag (EUR)','Amount (EUR)')}<input id="bank-preview-amount" inputmode="decimal" type="text" value="${esc(initial.amount)}" placeholder="0,00"></label></div>
-    <label class="field">${t('Konto','Account')}<select id="bank-preview-account"><option value="">${t('Bitte wählen','Please select')}</option>${accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label>
+    <label class="field">${t('Konto','Account')}<select id="bank-preview-account"><option value="">${t('Bitte wählen','Please select')}</option>${accounts.map(a=>`<option value="${esc(a.id)}" ${initial.accountId===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
     ${!accounts.length?`<p class="muted small">${t('Keine aktiven EUR-Konten verfügbar. Bitte Stammdaten der aktiven Datenquelle prüfen.','No active EUR accounts available. Check the active source master data.')}</p>`:''}
-    <div class="field server-search-field"><label for="bank-preview-category-search">${t('Kategorie','Category')}</label><div class="category-picker"><input id="bank-preview-category-search" class="category-query" type="search" autocomplete="off" placeholder="${t('Kategorie suchen','Search categories')}"><div id="bank-preview-category-menu" class="category-menu" hidden></div></div><span class="field-help">${t('Pfeil: alle Kategorien einschließlich Unterkategorien.','Arrow: all categories, including subcategories.')}</span></div>
+    <div class="field server-search-field"><label for="bank-preview-category-search">${t('Kategorie','Category')}</label><div class="category-picker"><input id="bank-preview-category-search" class="category-query" type="search" autocomplete="off" placeholder="${t('Kategorie suchen','Search categories')}" value="${esc(initial.categoryText)}"><div id="bank-preview-category-menu" class="category-menu" hidden></div></div><span class="field-help">${t('Pfeil: alle Kategorien einschließlich Unterkategorien.','Arrow: all categories, including subcategories.')}</span></div>
     <label class="field">${t('Datum','Date')}<input type="date" id="bank-preview-date" value="${esc(initial.date)}"><span class="field-help">${t('Datum der Meldung – gegebenenfalls anpassen.','Notification date – adjust if needed.')}</span></label>
     <div class="field server-search-field"><label for="bank-preview-payee">${t('Empfänger / Zahler (optional)','Payee / payer (optional)')}</label><div class="payee-picker"><input id="bank-preview-payee" autocomplete="off" maxlength="100" value="${esc(initial.payee)}"><div id="bank-preview-payee-menu" class="payee-menu" hidden></div></div></div>
     <label class="field">${t('Notiz (optional)','Note (optional)')}<textarea id="bank-preview-note" maxlength="1000"></textarea></label>
+    ${scope&&canLearnMapping(row)?`<label class="bank-diagnosis-profile"><input type="checkbox" id="bank-preview-learn"><span><strong>${t('Empfänger- und Kategoriezuordnung merken','Remember payee and category mapping')}</strong><small>${esc(row.payee)} · ${esc(provider)} · ${t('nur für dieses Profil und diesen Datenmodus','only for this profile and data source')}</small></span></label>`:''}
     ${row.possibleDuplicate?`<label class="bank-diagnosis-profile"><input type="checkbox" id="bank-preview-duplicate"><span><strong>${t('Mögliches Duplikat geprüft','Possible duplicate reviewed')}</strong><small>${t('Nur Simulation; bei gleicher Meldung stattdessen verwerfen.','Simulation only; dismiss instead if it is the same notification.')}</small></span></label>`:''}
     <details class="audit-list"><summary>${t('Meldungstext (bereinigt)','Notification text (redacted)')}</summary><p class="bank-diagnosis-text"><strong>${esc(row.title)}</strong><br>${esc(row.text)}</p></details>
     <div class="modal-actions"><button type="button" class="btn secondary close-modal">${t('Abbrechen','Cancel')}</button><button type="submit" class="btn primary">${t('Buchung simulieren','Simulate booking')}</button></div></form>`;
@@ -96,7 +105,7 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
   const kind=dlg.querySelector<HTMLSelectElement>('#bank-preview-kind')!;
   const category=dlg.querySelector<HTMLInputElement>('#bank-preview-category-search')!;
   const payee=dlg.querySelector<HTMLInputElement>('#bank-preview-payee')!;
-  let chosenCategory=0;
+  let chosenCategory=initial.categoryId;
   const categories=()=>choices.categories.filter(c=>c.kind===kind.value);
   const closeCategory=attachPicker(dlg,category,dlg.querySelector<HTMLDivElement>('#bank-preview-category-menu')!,categories,choices.categoryUsage,c=>{chosenCategory=c.id;},()=>{chosenCategory=0;});
   attachPicker(dlg,payee,dlg.querySelector<HTMLDivElement>('#bank-preview-payee-menu')!,()=>choices.payees,choices.payeeUsage,()=>{},()=>{});
@@ -118,23 +127,42 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
       payee:payee.value,note:value('bank-preview-note'),acknowledgeDuplicate:dlg.querySelector<HTMLInputElement>('#bank-preview-duplicate')?.checked??false};
     const invalid=latest.mode!==choices.mode?'account':checkPreview(input,row,latest);
     if(invalid){err.className='error';err.textContent=previewError(invalid);return;}
+    const learn=dlg.querySelector<HTMLInputElement>('#bank-preview-learn')?.checked??false;
+    const rule=learn?learnedRule(row,input,latest):null;
+    if(learn&&!rule){err.className='error';err.textContent=t('Zuordnung nicht eindeutig. Wähle einen vorhandenen Empfänger oder behalte den Meldungsnamen; Buchungsart unverändert lassen.','Mapping ambiguous. Select an existing payee or keep the notification name; do not change direction.');return;}
+    if(rule){
+      const previous=findMerchantRule(mappings,rule.providerId,rule.kind,rule.merchant);
+      if(previous&&JSON.stringify(previous)!==JSON.stringify(rule)&&!window.confirm(t('Bestehende Zuordnungsregel mit dieser Auswahl ersetzen?','Replace the existing mapping rule with this selection?')))return;
+    }
     busy=true;submit.disabled=true;
-    // Only the notification identity and review decision cross the native bridge.
-    // None of the edited booking fields or selected master data are sent anywhere.
-    void bankNoticePlugin.reviewSuggestion({id:row.id!,decision:'simulated',acknowledgeDuplicate:input.acknowledgeDuplicate}).then(status=>{
+    // The finance fields are never sent to any finance store/API. A rule is
+    // stored locally only with explicit opt-in, after a successful simulation.
+    void (async()=>{
+      if(scope&&await getScope()!==scope)throw new Error('Mapping source changed');
+      if(!active()||!dlg.open)throw new Error('Inactive dialog');
+      const status=await bankNoticePlugin.reviewSuggestion({id:row.id!,decision:'simulated',acknowledgeDuplicate:input.acknowledgeDuplicate});
       if(status.storageError)throw new Error('Review storage error');
-      dlg.close();refreshBankNoticeSuggestions(t('Simulation abgeschlossen. Keine echte Buchung gespeichert.','Simulation completed. No real booking saved.'));
-    }).catch(()=>{if(dlg.isConnected){err.className='error';err.textContent=t('Vorschlag nicht geändert. Bitte Liste aktualisieren.','Suggestion not changed. Refresh the list.');}})
+      let message=t('Simulation abgeschlossen. Keine echte Buchung gespeichert.','Simulation completed. No real booking saved.');
+      if(rule){
+        try{
+          if(await getScope()!==scope||!active())throw new Error('Mapping source changed');
+          await putMappings(scope,setMerchantRule(mappings,rule));
+          message=t('Simulation abgeschlossen. Zuordnung für zukünftige Meldungen gemerkt. Keine echte Buchung.','Simulation completed. Mapping remembered for future notifications. No real booking.');
+        }catch{message=t('Simulation abgeschlossen, aber Zuordnung nicht gespeichert. Bitte unter Mehr prüfen. Keine echte Buchung.','Simulation completed, but mapping not saved. Check More. No real booking.');}
+      }
+      dlg.close();refreshBankNoticeSuggestions(message);
+    })().catch(()=>{if(dlg.isConnected){err.className='error';err.textContent=t('Vorschlag nicht geändert. Bitte Liste aktualisieren.','Suggestion not changed. Refresh the list.');}})
       .finally(()=>{busy=false;submit.disabled=false;});
   });
   dlg.showModal();
 }
-export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()=>PreviewChoices,active:()=>boolean):void{
+export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()=>PreviewChoices,active:()=>boolean,getScope:MappingScope):void{
   const good=()=>root.isConnected&&active();
   const count=root.querySelector<HTMLElement>('#bank-suggestion-count')!;
   const list=root.querySelector<HTMLElement>('#bank-suggestion-list')!;
   const msg=root.querySelector<HTMLElement>('#bank-suggestion-message')!;
   let status:BankNoticeStatus|null=null;
+  let mappings=emptyMappings(),scope='';
   let busy=false;
   let request=0;
   const show=(next:BankNoticeStatus)=>{
@@ -143,9 +171,10 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
     const open=openSuggestions(next.rows);
     const test=open.filter(r=>r.test),bank=open.filter(r=>!r.test);
     const providerNames=new Map(next.profiles.map(p=>[p.id,p.name]));
+    const choices=getChoices();
     count.textContent=t(`${bank.length} Bank · ${test.length} Test · keine echten Buchungen`,`${bank.length} bank · ${test.length} test · no real bookings`);
     if(!root.open){list.innerHTML='';return;}
-    const section=(rows:BankNoticeResult[],label:string)=>rows.length?`<h3>${esc(label)} (${rows.length})</h3>${rows.map(r=>rowHtml(r,r.test?t('Android-Testmeldung','Android test notification'):(providerNames.get(r.providerId)??r.providerId))).join('')}`:'';
+    const section=(rows:BankNoticeResult[],label:string)=>rows.length?`<h3>${esc(label)} (${rows.length})</h3>${rows.map(r=>rowHtml(r,r.test?t('Android-Testmeldung','Android test notification'):(providerNames.get(r.providerId)??r.providerId),resolveMapping(r,mappings,choices))).join('')}`:'';
     list.innerHTML=(next.storageError?`<p class="error">${t('Diagnosespeicher nicht lesbar.','Cannot read diagnostic storage.')}</p>`:'')+
       section(bank,t('Bankmeldungen – nur Simulation','Bank notifications – simulation only'))+section(test,t('Fiktive Testmeldungen','Fictitious test notifications'))+
       (!open.length&&!next.storageError?`<p class="muted small">${t('Keine offenen Vorschläge. Unter Mehr kannst du Testmeldungen senden.','No open suggestions. Send test notifications under More.')}</p>`:'')+
@@ -154,7 +183,16 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
   const refresh=async()=>{
     if(!good()||busy)return;
     const seq=++request;
-    try{const next=await bankNoticePlugin.getStatus();if(seq===request)show(next);}
+    try{
+      const next=await bankNoticePlugin.getStatus();
+      let loaded=emptyMappings(),loadedScope='';
+      try{const currentScope=await getScope();loaded=await getMappings(currentScope);if(await getScope()!==currentScope)throw new Error('Source changed');loadedScope=currentScope;}
+      catch{loaded=emptyMappings();loadedScope='';}
+      if(seq===request&&good()){
+        mappings=loaded;scope=loadedScope;show(next);
+        if(!scope)msg.textContent=t('Zuordnungen nicht verfügbar. Vorschläge können manuell simuliert werden.','Mappings unavailable. Suggestions can be simulated manually.');
+      }
+    }
     catch{if(good()&&seq===request){status=null;count.textContent=t('Vorschläge nicht verfügbar','Suggestions unavailable');list.innerHTML='';msg.textContent=t('Bitte aktualisieren.','Please refresh.');}}
   };
   root.addEventListener('toggle',()=>{if(root.isConnected){expanded=root.open;if(root.open)void refresh();else list.innerHTML='';}});
@@ -169,7 +207,7 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
     if(!row||!row.id)return;
     if(button.dataset.suggestionDecision==='review'){
       const provider=row.test?t('Android-Testmeldung','Android test notification'):(status?.profiles.find(p=>p.id===row.providerId)?.name??row.providerId);
-      previewDialog(row,provider,getChoices,active);
+      previewDialog(row,provider,getChoices,active,mappings,scope,getScope);
     }else if(button.dataset.suggestionDecision==='dismissed'&&window.confirm(t('Diesen Vorschlag verwerfen? Die Diagnose bleibt erhalten.','Dismiss this suggestion? Diagnostics are retained.'))){
       busy=true;request++;button.disabled=true;
       void bankNoticePlugin.reviewSuggestion({id:row.id,decision:'dismissed'}).then(next=>{
