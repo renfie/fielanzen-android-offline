@@ -135,7 +135,8 @@ test('learning requires an explicit valid input and known original direction, re
  assert.equal(canLearnMapping(row),true);
  assert.deepEqual(learnedRule(row,input,choices),{providerId:'test',kind:'expense',merchant:'REWE',category:{id:7,name:'Lebensmittel'},payee:{id:9,name:'REWE Markt'}});
  assert.equal(learnedRule(row,{...input,payee:'REWE'},choices).payee,null);
- assert.equal(learnedRule(row,{...input,payee:'Unbekannt'},choices),null);
+ assert.deepEqual(learnedRule(row,{...input,payee:'Miete'},choices),{providerId:'test',kind:'expense',merchant:'REWE',category:{id:7,name:'Lebensmittel'},payee:null,payeeText:'Miete'});
+ assert.equal(learnedRule(row,{...input,payee:''},choices).payee,null);
  assert.equal(learnedRule({...row,possibleDuplicate:true},input,choices),null);
  assert.equal(learnedRule({...row,reason:'unknown_direction'},input,choices),null);
  assert.equal(learnedRule({...row,test:false,providerId:'comdirect'},input,choices).providerId,'comdirect');
@@ -162,4 +163,53 @@ test('both overview account-balance headers use a scoped, prominent style withou
  assert.match(css,/#home-account-balances>.disclosure-toggle strong,#server-home-account-balances>.disclosure-toggle strong\{font-size:1\.25rem;font-weight:750/);
  assert.match(css,/#home-account-balances \.disclosure-chevron,#server-home-account-balances \.disclosure-chevron\{.*min-width:40px/);
  assert.match(css,/html\[data-theme="dark"\] #home-account-balances>.disclosure-toggle/);
+});
+
+test('lastschrift learning accepts free text, prefills a different amount and never marks an alias ready for automatic booking',async()=>{
+ const {learnedRule,resolveMapping,setMerchantRule,setAccountMapping,emptyMappings}=await import('../preview/src/bank-notice-mapping.js');
+ const choices={mode:'server',accounts:[{id:1,name:'Comdirect neu',currency:'EUR',decimals:2,active:true}],categories:[{id:7,name:'Miete',kind:'expense'}],payees:[],categoryUsage:new Map(),payeeUsage:new Map()};
+ const row={test:true,providerId:'test',kind:'expense',amountMinor:2999,postedAt:new Date(2026,11,24,16,6).getTime(),payee:'Testanbieter',reason:'provisional',repeatCount:0,possibleDuplicate:false};
+ const input={kind:'expense',amount:'29,99',date:'2026-12-24',accountId:1,categoryId:7,categoryText:'Miete',payee:'Miete',note:'',acknowledgeDuplicate:false};
+ const rule=learnedRule(row,input,choices);
+ assert.equal(rule.payeeText,'Miete');
+ const data=setMerchantRule(setAccountMapping(emptyMappings(),'test',{id:1,name:'Comdirect neu'}),rule);
+ const later=resolveMapping({...row,amountMinor:3125},data,choices);
+ assert.equal(later.input.accountId,1);
+ assert.equal(later.input.amount,'31,25');
+ assert.equal(later.input.categoryText,'Miete');
+ assert.equal(later.input.payee,'Miete');
+ assert.equal(later.ready,false);
+ assert.equal(resolveMapping({...row,test:false,providerId:'comdirect'},data,choices).input.categoryId,0);
+});
+test('learning only succeeds after independent rule and review read-back; rejected write or missing data cannot report success',async()=>{
+ const {rememberAndVerify}=await import('../preview/src/bank-notice-mapping-store.js');
+ const id='a'.repeat(64),scope='local';
+ const rule={providerId:'test',kind:'expense',merchant:'Testanbieter',category:{id:7,name:'Miete'},payee:null,payeeText:'Miete'};
+ const empty={revision:0,accounts:[],rules:[]};
+ let data=empty,status={storageError:false,rows:[{id,reviewState:'open'}]},calls=[];
+ const bridge={
+  reviewAndRemember:async options=>{calls.push('commit');assert.deepEqual(options,{id,scope,expectedRevision:0,ruleJson:JSON.stringify(rule)});data={...empty,revision:1,rules:[rule]};status={storageError:false,rows:[{id,reviewState:'simulated'}]};return data;},
+  getMappings:async options=>{calls.push('read mapping');assert.equal(options.scope,scope);return data;},
+  getStatus:async()=>{calls.push('read review');return status;}
+ };
+ assert.deepEqual(await rememberAndVerify(scope,id,0,rule,bridge),data);
+ assert.deepEqual(calls,['commit','read mapping','read review']);
+ await assert.rejects(rememberAndVerify(scope,id,0,rule,{...bridge,reviewAndRemember:async()=>{throw Error('rejected')}}));
+ await assert.rejects(rememberAndVerify(scope,id,0,rule,{...bridge,getMappings:async()=>empty}));
+ await assert.rejects(rememberAndVerify(scope,id,0,rule,{...bridge,getStatus:async()=>({storageError:false,rows:[{id,reviewState:'open'}]})}));
+ await assert.rejects(rememberAndVerify(scope,id,0,rule,{...bridge,getMappings:async()=>({...data,rules:[{...rule,payeeText:'Other'}]})}));
+});
+test('native learning has a single commit for review and rule, enforces original identity and revision',()=>{
+ const store=native('BankNoticeStore'),bridge=native('FieLanzenBankNoticePlugin'),ui=read('src/bank-notice-suggestions.ts');
+ const method=store.slice(store.indexOf('static synchronized JSONObject reviewAndRemember'),store.indexOf('static synchronized void clear(Context'));
+ assert.match(method,/!provider\.equals\(rule\.getString\("providerId"\)\)/);
+ assert.match(method,/!kind\.equals\(rule\.getString\("kind"\)\)/);
+ assert.match(method,/!merchant\.equals\(BankNoticeRules\.mappingMerchantKey\(rule\.getString\("merchant"\)\)\)/);
+ assert.match(method,/prepareMappings\(context,scope,expectedRevision,old\.toString\(\)\)/);
+ assert.equal((method.match(/\.commit\(\)/g)||[]).length,1);
+ assert.match(method,/\.putString\(DATA,encryptedRows\)\.putString\(key,encryptedMappings\)\.commit\(\)/);
+ assert.doesNotMatch(method,/review\(context|putMappings\(context/);
+ assert.match(bridge,/reviewAndRemember\(PluginCall call\)/);
+ assert.match(ui,/await rememberAndVerify\(scope,row\.id!,fresh\.revision,rule\)/);
+ assert.match(ui,/reviewedTests=next\.rows\.filter/);
 });

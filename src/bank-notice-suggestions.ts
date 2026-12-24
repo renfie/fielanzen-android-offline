@@ -6,8 +6,8 @@ import {bankNoticePlugin,bankNoticeAvailable,type BankNoticeResult,type BankNoti
 import {checkPreview,openSuggestions,previewAccounts,type PreviewChoices,type PreviewInput} from './bank-notice-preview.js';
 import {attachDialogSuggestions,exactSuggestion,suggestionMenuHtml,type SuggestionOption} from './suggestion-ui.js';
 import {uiEnglish} from './i18n.js';
-import {canLearnMapping,emptyMappings,findMerchantRule,learnedRule,resolveMapping,setMerchantRule,type BankMappings} from './bank-notice-mapping.js';
-import {getMappings,putMappings,type MappingScope} from './bank-notice-mapping-store.js';
+import {canLearnMapping,emptyMappings,findMerchantRule,learnedRule,resolveMapping,type BankMappings} from './bank-notice-mapping.js';
+import {getMappings,rememberAndVerify,sameMapping,type MappingScope} from './bank-notice-mapping-store.js';
 const t=(de:string,en:string)=>uiEnglish()?en:de;
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const localDate=(ms:number)=>Number.isFinite(ms)?new Date(ms).toLocaleString(uiEnglish()?'en-GB':'de-DE'):'';
@@ -85,7 +85,6 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
   dlg.innerHTML=`<div class="modal-head"><h2>${t('Buchungsvorschlag prüfen','Review booking suggestion')}</h2><button type="button" class="btn text close-modal" aria-label="${t('Schließen','Close')}">✕</button></div>
     <form class="modal-body" novalidate>
     <p class="notice"><strong>${t('Test – keine echte Buchung','Test – no real booking')}</strong><br>${esc(provider)} · ${esc(choices.mode==='server'?t('Stammdaten vom Dashboard (nur lesen)','Dashboard master data (read only)'):t('Lokale Stammdaten (nur lesen)','Local master data (read only)'))}</p>
-    <div id="bank-preview-error" role="alert"></div>
     ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${t('Aus gespeicherten Zuordnungen vorausgefüllt','Prefilled from saved mappings')}: ${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
     ${assignment.stale?`<p class="warning small">${t('Stammdaten einer Zuordnung haben sich geändert. Bitte neu auswählen.','Mapping master data changed. Choose again.')}</p>`:''}
     ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständige automatische Zuordnung simuliert. Bitte weiterhin prüfen und bestätigen.','Complete automatic assignment simulated. Review and confirm.')}</p>`:''}
@@ -97,9 +96,10 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
     <label class="field">${t('Datum','Date')}<input type="date" id="bank-preview-date" value="${esc(initial.date)}"><span class="field-help">${t('Datum der Meldung – gegebenenfalls anpassen.','Notification date – adjust if needed.')}</span></label>
     <div class="field server-search-field"><label for="bank-preview-payee">${t('Empfänger / Zahler (optional)','Payee / payer (optional)')}</label><div class="payee-picker"><input id="bank-preview-payee" autocomplete="off" maxlength="100" value="${esc(initial.payee)}"><div id="bank-preview-payee-menu" class="payee-menu" hidden></div></div></div>
     <label class="field">${t('Notiz (optional)','Note (optional)')}<textarea id="bank-preview-note" maxlength="1000"></textarea></label>
-    ${scope&&canLearnMapping(row)?`<label class="bank-diagnosis-profile"><input type="checkbox" id="bank-preview-learn"><span><strong>${t('Empfänger- und Kategoriezuordnung merken','Remember payee and category mapping')}</strong><small>${esc(row.payee)} · ${esc(provider)} · ${t('nur für dieses Profil und diesen Datenmodus','only for this profile and data source')}</small></span></label>`:''}
+    ${scope&&canLearnMapping(row)?`<label class="bank-diagnosis-profile"><input type="checkbox" id="bank-preview-learn"><span><strong>${t('Zuordnung für nächste Meldungen speichern','Save mapping for future notifications')}</strong><small>${esc(row.payee)} · ${esc(provider)} · ${t('nur für dieses Profil und diesen Datenmodus','only for this profile and data source')}</small></span></label>`:''}
     ${row.possibleDuplicate?`<label class="bank-diagnosis-profile"><input type="checkbox" id="bank-preview-duplicate"><span><strong>${t('Mögliches Duplikat geprüft','Possible duplicate reviewed')}</strong><small>${t('Nur Simulation; bei gleicher Meldung stattdessen verwerfen.','Simulation only; dismiss instead if it is the same notification.')}</small></span></label>`:''}
     <details class="audit-list"><summary>${t('Meldungstext (bereinigt)','Notification text (redacted)')}</summary><p class="bank-diagnosis-text"><strong>${esc(row.title)}</strong><br>${esc(row.text)}</p></details>
+    <div id="bank-preview-error" role="alert" aria-live="assertive"></div>
     <div class="modal-actions"><button type="button" class="btn secondary close-modal">${t('Abbrechen','Cancel')}</button><button type="submit" class="btn primary">${t('Buchung simulieren','Simulate booking')}</button></div></form>`;
   document.body.appendChild(dlg);
   const kind=dlg.querySelector<HTMLSelectElement>('#bank-preview-kind')!;
@@ -113,6 +113,10 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
   const submit=dlg.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const err=dlg.querySelector<HTMLElement>('#bank-preview-error')!;
   const value=(id:string)=>dlg.querySelector<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('#'+id)!.value;
+  const learnBox=dlg.querySelector<HTMLInputElement>('#bank-preview-learn');
+  const labelSubmit=()=>{submit.textContent=learnBox?.checked?t('Zuordnung speichern & simulieren','Save mapping & simulate'):t('Buchung simulieren','Simulate booking');};
+  learnBox?.addEventListener('change',labelSubmit);
+  const showError=(message:string)=>{err.className='error';err.textContent=message;err.scrollIntoView({block:'nearest'});};
   let busy=false;
   dlg.querySelectorAll('.close-modal').forEach(button=>button.addEventListener('click',()=>{if(!busy)dlg.close();}));
   dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
@@ -126,33 +130,43 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
       accountId:Number(value('bank-preview-account')),categoryId:picked?.id??0,categoryText:picked?.name??category.value,
       payee:payee.value,note:value('bank-preview-note'),acknowledgeDuplicate:dlg.querySelector<HTMLInputElement>('#bank-preview-duplicate')?.checked??false};
     const invalid=latest.mode!==choices.mode?'account':checkPreview(input,row,latest);
-    if(invalid){err.className='error';err.textContent=previewError(invalid);return;}
+    if(invalid){showError(previewError(invalid));return;}
     const learn=dlg.querySelector<HTMLInputElement>('#bank-preview-learn')?.checked??false;
     const rule=learn?learnedRule(row,input,latest):null;
-    if(learn&&!rule){err.className='error';err.textContent=t('Zuordnung nicht eindeutig. Wähle einen vorhandenen Empfänger oder behalte den Meldungsnamen; Buchungsart unverändert lassen.','Mapping ambiguous. Select an existing payee or keep the notification name; do not change direction.');return;}
-    if(rule){
-      const previous=findMerchantRule(mappings,rule.providerId,rule.kind,rule.merchant);
-      if(previous&&JSON.stringify(previous)!==JSON.stringify(rule)&&!window.confirm(t('Bestehende Zuordnungsregel mit dieser Auswahl ersetzen?','Replace the existing mapping rule with this selection?')))return;
-    }
-    busy=true;submit.disabled=true;
-    // The finance fields are never sent to any finance store/API. A rule is
-    // stored locally only with explicit opt-in, after a successful simulation.
+    if(learn&&!rule){showError(t('Die Zuordnung benötigt die erkannte Buchungsart und eine gültige Kategorie.','Mapping requires the detected booking direction and a valid category.'));return;}
+    busy=true;submit.disabled=true;err.textContent='';err.className='';
+    // Finance data is read-only. An opted-in rule and review state are committed
+    // together by the native diagnostic store, and then read back independently.
     void (async()=>{
       if(scope&&await getScope()!==scope)throw new Error('Mapping source changed');
       if(!active()||!dlg.open)throw new Error('Inactive dialog');
-      const status=await bankNoticePlugin.reviewSuggestion({id:row.id!,decision:'simulated',acknowledgeDuplicate:input.acknowledgeDuplicate});
-      if(status.storageError)throw new Error('Review storage error');
-      let message=t('Simulation abgeschlossen. Keine echte Buchung gespeichert.','Simulation completed. No real booking saved.');
       if(rule){
-        try{
-          if(await getScope()!==scope||!active())throw new Error('Mapping source changed');
-          await putMappings(scope,setMerchantRule(mappings,rule));
-          message=t('Simulation abgeschlossen. Zuordnung für zukünftige Meldungen gemerkt. Keine echte Buchung.','Simulation completed. Mapping remembered for future notifications. No real booking.');
-        }catch{message=t('Simulation abgeschlossen, aber Zuordnung nicht gespeichert. Bitte unter Mehr prüfen. Keine echte Buchung.','Simulation completed, but mapping not saved. Check More. No real booking.');}
+        const fresh=await getMappings(scope);
+        if(await getScope()!==scope||!active()||!dlg.open)throw new Error('Mapping source changed');
+        const previous=findMerchantRule(fresh,rule.providerId,rule.kind,rule.merchant);
+        if(previous&&!sameMapping(previous,rule)&&!window.confirm(t('Bestehende Zuordnungsregel mit dieser Auswahl ersetzen?','Replace the existing mapping rule with this selection?')))return;
+        await rememberAndVerify(scope,row.id!,fresh.revision,rule);
+        // Keep the result visible even when the form was scrolled to its bottom.
+        if(dlg.isConnected&&dlg.open){
+          dlg.innerHTML=`<div class="modal-head"><h2>${t('Zuordnung gespeichert','Mapping saved')}</h2></div>
+          <div class="modal-body"><p class="bank-mapping-ready">${t('Gespeichert und erneut gelesen. Keine echte Buchung.','Saved and read back. No real booking.')}</p>
+          <p><strong>${esc(row.payee)} → ${esc(rule.category.name)}</strong></p>
+          <p>${t('Empfänger','Payee')}: ${esc(rule.payee?.name??rule.payeeText??row.payee)}</p>
+          <p class="muted small">${t('Profil','Profile')}: ${esc(row.test?t('Fiktive Testmeldungen','Fictitious test notifications'):provider)} · ${esc(choices.mode==='server'?t('Dashboard','Dashboard'):t('Lokal','Local'))}</p>
+          <p class="muted small">${t('Die Regel findest du unter Mehr → Automatischer Buchungsimport → Konten & Zuordnungsregeln.','Find the rule under More → Automatic booking import → Accounts & mapping rules.')}</p>
+          <div class="modal-actions"><button type="button" class="btn primary" data-mapping-done>${t('Fertig','Done')}</button></div></div>`;
+          dlg.querySelector<HTMLButtonElement>('[data-mapping-done]')!.addEventListener('click',()=>dlg.close());
+          dlg.querySelector<HTMLButtonElement>('[data-mapping-done]')!.focus();
+        }
+        refreshBankNoticeSuggestions(t('Zuordnung gespeichert und geprüft. Keine echte Buchung.','Mapping saved and verified. No real booking.'));
+      }else{
+        const status=await bankNoticePlugin.reviewSuggestion({id:row.id!,decision:'simulated',acknowledgeDuplicate:input.acknowledgeDuplicate});
+        if(status.storageError||!status.rows.some(r=>r.id===row.id&&r.reviewState==='simulated'))throw new Error('Review storage error');
+        dlg.close();refreshBankNoticeSuggestions(t('Simulation abgeschlossen. Keine echte Buchung gespeichert.','Simulation completed. No real booking saved.'));
       }
-      dlg.close();refreshBankNoticeSuggestions(message);
-    })().catch(()=>{if(dlg.isConnected){err.className='error';err.textContent=t('Vorschlag nicht geändert. Bitte Liste aktualisieren.','Suggestion not changed. Refresh the list.');}})
-      .finally(()=>{busy=false;submit.disabled=false;});
+    })().catch(()=>{
+      if(dlg.isConnected)showError(rule?t('Speichern konnte nicht bestätigt werden. Keine echte Buchung. Bitte erneut versuchen; die Regel wird nicht als gespeichert gemeldet.','Saving could not be confirmed. No real booking. Retry; the rule is not reported as saved.'):t('Simulation konnte nicht bestätigt werden. Bitte erneut versuchen.','Simulation could not be confirmed. Retry.'));
+    }).finally(()=>{busy=false;submit.disabled=false;});
   });
   dlg.showModal();
 }
@@ -170,6 +184,7 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
     status=next;
     const open=openSuggestions(next.rows);
     const test=open.filter(r=>r.test),bank=open.filter(r=>!r.test);
+    const reviewedTests=next.rows.filter(r=>r.test&&r.reviewState==='simulated'&&canLearnMapping(r));
     const providerNames=new Map(next.profiles.map(p=>[p.id,p.name]));
     const choices=getChoices();
     count.textContent=t(`${bank.length} Bank · ${test.length} Test · keine echten Buchungen`,`${bank.length} bank · ${test.length} test · no real bookings`);
@@ -178,6 +193,7 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
     list.innerHTML=(next.storageError?`<p class="error">${t('Diagnosespeicher nicht lesbar.','Cannot read diagnostic storage.')}</p>`:'')+
       section(bank,t('Bankmeldungen – nur Simulation','Bank notifications – simulation only'))+section(test,t('Fiktive Testmeldungen','Fictitious test notifications'))+
       (!open.length&&!next.storageError?`<p class="muted small">${t('Keine offenen Vorschläge. Unter Mehr kannst du Testmeldungen senden.','No open suggestions. Send test notifications under More.')}</p>`:'')+
+      (reviewedTests.length?`<details class="audit-list"><summary>${t('Bereits simulierte Tests – Zuordnung nachholen','Reviewed tests – recover mapping')} (${reviewedTests.length})</summary>${reviewedTests.map(r=>`<div class="bank-mapping-rule"><strong>${esc(r.payee)} · ${esc(amountLabel(r))}</strong><small>${esc(localDate(r.postedAt))}</small><button type="button" class="btn secondary" data-suggestion-id="${esc(r.id)}" data-suggestion-decision="review">${t('Zuordnung erneut prüfen','Review mapping again')}</button></div>`).join('')}</details>`:'')+
       (next.rows.length-open.length>0?`<p class="muted small">${esc(next.rows.length-open.length)} ${t('bearbeitete Meldungen in der Diagnose.','reviewed notifications in diagnostics.')}</p>`:'');
   };
   const refresh=async()=>{
@@ -203,7 +219,8 @@ export function mountBankNoticeSuggestions(root:HTMLDetailsElement,getChoices:()
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if(!button||!good()||busy)return;
     if(button.hasAttribute('data-suggestion-refresh')){void refresh();return;}
-    const row=openSuggestions(status?.rows??[]).find(r=>r.id===button.dataset.suggestionId);
+    const rows=status?.rows??[];
+    const row=[...openSuggestions(rows),...rows.filter(r=>r.test&&r.reviewState==='simulated'&&canLearnMapping(r))].find(r=>r.id===button.dataset.suggestionId);
     if(!row||!row.id)return;
     if(button.dataset.suggestionDecision==='review'){
       const provider=row.test?t('Android-Testmeldung','Android test notification'):(status?.profiles.find(p=>p.id===row.providerId)?.name??row.providerId);

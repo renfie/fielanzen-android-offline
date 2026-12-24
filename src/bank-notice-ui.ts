@@ -6,7 +6,7 @@ import {runningNatively} from './file-export.js';
 import {uiEnglish} from './i18n.js';
 import type {BankMappings} from './bank-notice-mapping.js';
 
-type Fixture='card'|'debit'|'income'|'duplicate';
+type Fixture='card'|'debit'|'debit2'|'income'|'duplicate';
 export type BankNoticeResult={id?:string;reviewState?:'open'|'simulated'|'dismissed';reviewedAt?:number;test:boolean;providerId:string;title:string;text:string;kind:'expense'|'income'|'unknown';
   payee:string;amountMinor:number|null;reason:string;repeatCount:number;possibleDuplicate:boolean;postedAt:number;receivedAt:number};
 export type Profile={id:string;name:string;enabled:boolean;packageName?:string;formatVerified?:boolean};
@@ -20,6 +20,7 @@ interface NativeBankNotice {
   clear():Promise<Status>;
   getMappings(options:{scope:string}):Promise<BankMappings>;
   putMappings(options:{scope:string;expectedRevision:number;json:string}):Promise<BankMappings>;
+  reviewAndRemember(options:{id:string;scope:string;expectedRevision:number;ruleJson:string}):Promise<BankMappings>;
   clearAllMappings():Promise<void>;
   reviewSuggestion(options:{id:string;decision:'simulated'|'dismissed';acknowledgeDuplicate?:boolean}):Promise<Status>;
   simulate(options:{type:Fixture}):Promise<Result>;
@@ -49,7 +50,7 @@ export function bankNoticeSettingsHtml():string{
       <div id="bank-mapping-settings"></div>
       <h3>${t('Testnachrichten','Test notifications')}</h3>
       <label class="field">${t('Beispiel auswählen','Choose example')}<select id="bank-notice-fixture">
-        ${([['card',t('Kartenzahlung','Card payment')],['debit',t('Lastschrift','Direct debit')],['income',t('Geldeingang','Incoming payment')],['duplicate',t('Doppelte Meldung','Duplicate notification')]] as [Fixture,string][]).map(([v,label])=>`<option value="${v}" ${fixture===v?'selected':''}>${esc(label)}</option>`).join('')}
+        ${([['card',t('Kartenzahlung','Card payment')],['debit',t('Lastschrift','Direct debit')],['debit2',t('Lastschrift – anderer Betrag','Direct debit – different amount')],['income',t('Geldeingang','Incoming payment')],['duplicate',t('Doppelte Meldung','Duplicate notification')]] as [Fixture,string][]).map(([v,label])=>`<option value="${v}" ${fixture===v?'selected':''}>${esc(label)}</option>`).join('')}
       </select></label>
       <div class="btn-row"><button type="button" class="btn primary" data-bank-command="simulate">${t('Test in der App','Test inside app')}</button><button type="button" class="btn secondary" data-bank-command="post">${t('Android-Testmeldung senden','Send Android test notification')}</button></div>
       <p class="muted small">${t('Der In-App-Test benötigt keine Freigabe und speichert nichts. Die Android-Testmeldung prüft den tatsächlichen Benachrichtigungsdienst und benötigt zusätzlich die Erlaubnis, Benachrichtigungen zu senden.','The in-app test needs no permission and stores nothing. The Android test exercises the actual listener and additionally requires permission to send notifications.')}</p>

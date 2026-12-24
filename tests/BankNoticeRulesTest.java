@@ -16,6 +16,8 @@ public final class BankNoticeRulesTest {
         check("REWE".equals(expect("Kartenzahlung","Kartenzahlung über 42,85 € bei REWE",4285,"expense").payee),"Payee");
         expect("Gutschrift","Geldeingang über 1.250,00 EUR von Test-Arbeitgeber",125000,"income");
         expect("Lastschrift","Lastschrift EUR 29,99 von Testanbieter",2999,"expense");
+        BankNoticeRules.Fixture secondDebit=BankNoticeRules.fixture("debit2");
+        check("Testanbieter".equals(expect(secondDebit.title,secondDebit.text,3125,"expense").payee),"Second debit uses same merchant");
         expect("Buchung","Belastung um −19,90 EUR",1990,"expense");
         expect("Umsatz","Überweisung 12,00 EUR",1200,"unknown");
         check(BankNoticeRules.inspect("Freigabe","Kartenzahlung 42,85 EUR bestätigen")==null,"Security");

@@ -1,11 +1,18 @@
 # FieLanzen Offline – Bankbenachrichtigungen (Test / diagnosis)
 
-Version: 0.2.14-dev.3 · branch: test/bank-notifications
-Android: de.fielanzen.offline · versionCode: 21303
+Version: 0.2.14-dev.4 · branch: test/bank-notifications
+Android: de.fielanzen.offline · versionCode: 21304
 
 ## Deutsch
 
 Diese experimentelle Version wird ausschließlich als signiertes GitHub-Actions-Artefakt gebaut. Sie ist kein reguläres Release. Hauptbranch und Finanzdashboard bleiben unverändert.
+
+### Neu in dev.4: zuverlässiges Speichern
+
+- Zuordnung und Simulationsstatus werden gemeinsam verschlüsselt gespeichert. Erst nach erneutem Lesen und Prüfung beider Daten erscheint die Bestätigung. Fehler bleiben direkt oberhalb der Schaltfläche sichtbar.
+- Empfänger dürfen auch als freier Zuordnungstext gespeichert werden (z. B. „Miete“). Das erzeugt keinen neuen Stammdatensatz. Ein freier Text ist weiterhin nur ein überprüfbarer Vorschlagswert.
+- Bereits simulierte, eindeutig erkannte Testmeldungen lassen sich unter Buchungen → Buchungsvorschläge → Bereits simulierte Tests erneut öffnen und zuordnen. Kein Löschen der Diagnose nötig.
+- Test: Lastschrift (Testanbieter, 29,99 EUR) prüfen, Kategorie und Empfänger Miete wählen, Haken setzen, **Zuordnung speichern & simulieren**. Bestätigung prüfen. Im Profil Fiktive Testmeldungen steht die Regel Testanbieter → Miete. App neu öffnen und Android-Testmeldung **Lastschrift – anderer Betrag** (31,25 EUR) senden. Die Regel muss erneut vorausfüllen; ein eventuell gespeichertes Standardkonto ebenfalls. Keine Finanzbuchung.
 
 ### Neu in dev.3: Bankprofile und Zuordnungen
 
@@ -45,6 +52,10 @@ Diese experimentelle Version wird ausschließlich als signiertes GitHub-Actions-
 8. Bankprofil deaktivieren, gespeicherte Diagnose löschen und Android-Zugriff widerrufen, wenn der Test beendet ist. Eine reguläre Veröffentlichung erfolgt erst nach gesonderter Freigabe.
 
 ## English
+
+### New in dev.4
+Learning and the simulation state are committed together; confirmation requires separate read-back of both. Failures remain visible above the submit button. A free-text payee alias is allowed in a mapping, but creates no master record and still requires review. Previously simulated clear test notifications can be reopened. Test a direct debit mapping for Testanbieter, restart the app, and send “Direct debit – different amount” (EUR 31.25) to check reuse. The dashboard remains read-only; no booking is created.
+
 
 Experimental diagnosis only, distributed as a signed Actions artifact, not a public release. The main branch and dashboard remain unchanged. Back up your data before installing over 0.2.13; downgrading normally is not possible. A future stable 0.2.14 can update this build.
 

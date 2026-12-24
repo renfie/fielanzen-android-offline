@@ -104,13 +104,17 @@ final class BankNoticeStore {
         for(int i=0;i<rules.length();i++){
             JSONObject row=rules.getJSONObject(i);
             String provider=bounded(row,"providerId",80),kind=bounded(row,"kind",20),merchant=bounded(row,"merchant",100);
-            if(row.length()!=5||!mappingProvider(provider)||(!"expense".equals(kind)&&!"income".equals(kind)))throw new IllegalArgumentException();
+            if(row.length()!=(row.has("payeeText")?6:5)||!row.has("payee")||!mappingProvider(provider)||(!"expense".equals(kind)&&!"income".equals(kind)))throw new IllegalArgumentException();
             String normalized=BankNoticeRules.mappingMerchantKey(merchant);
             if(normalized.isEmpty())throw new IllegalArgumentException();
             String key=provider+"\n"+kind+"\n"+normalized;
             if(!seen.add(key))throw new IllegalArgumentException();
             mappingRef(row.getJSONObject("category"));
             if(!row.isNull("payee"))mappingRef(row.getJSONObject("payee"));
+            if(row.has("payeeText")){
+                if(!row.isNull("payee"))throw new IllegalArgumentException();
+                bounded(row,"payeeText",100);
+            }
         }
     }
     static synchronized JSONObject getMappings(Context context,String scope) throws Exception {
@@ -121,7 +125,7 @@ final class BankNoticeStore {
         return result;
     }
     /** Compare-and-swap prevents a stale editor/learning action overwriting newer rules. */
-    static synchronized JSONObject putMappings(Context context,String scope,int expectedRevision,String json) throws Exception {
+    private static JSONObject prepareMappings(Context context,String scope,int expectedRevision,String json) throws Exception {
         String key=mappingKey(scope);
         if(json==null||json.length()>160000||expectedRevision<0)throw new IllegalArgumentException();
         JSONObject old=getMappings(context,scope),next=new JSONObject(json);
@@ -133,8 +137,13 @@ final class BankNoticeStore {
             if(scopes>=32)throw new IllegalStateException();
         }
         next.put("revision",expectedRevision+1);
-        if(!prefs(context).edit().putString(key,encrypt(next.toString())).commit())throw new IllegalStateException();
         return next;
+    }
+    static synchronized JSONObject putMappings(Context context,String scope,int expectedRevision,String json) throws Exception {
+        String key=mappingKey(scope);
+        JSONObject next=prepareMappings(context,scope,expectedRevision,json);
+        if(!prefs(context).edit().putString(key,encrypt(next.toString())).commit())throw new IllegalStateException();
+        return getMappings(context,scope);
     }
     static synchronized void clearAllMappings(Context context) throws Exception {
         SharedPreferences.Editor editor=prefs(context).edit();
@@ -224,6 +233,46 @@ final class BankNoticeStore {
             return;
         }
         throw new IllegalStateException(); // removed/expired: never recreate
+    }
+    /** Save the learned rule and review state in one encrypted preferences commit.
+     * A stale revision or invalid/expired notification cannot close the proposal. */
+    static synchronized JSONObject reviewAndRemember(Context context,String id,String scope,int expectedRevision,String ruleJson) throws Exception {
+        if(id==null||!id.matches("[0-9a-f]{64}")||ruleJson==null||ruleJson.length()>4000)throw new IllegalArgumentException();
+        String key=mappingKey(scope);
+        JSONArray rows=read(context);
+        JSONObject row=null;
+        for(int i=0;i<rows.length();i++){
+            JSONObject candidate=rows.getJSONObject(i);
+            if(id.equals(candidate.getString("event"))){row=candidate;break;}
+        }
+        if(row==null||!"provisional".equals(row.getString("reason"))||
+            row.optBoolean("possibleDuplicate",false)||row.optInt("repeatCount",0)!=0||
+            !BankNoticeRules.reviewTransition(row.optString("reviewState","open"),"simulated",false,false))
+            throw new IllegalStateException();
+        JSONObject rule=new JSONObject(ruleJson);
+        String provider=row.getBoolean("test")?"test":row.getString("providerId");
+        String kind=row.getString("kind"),merchant=BankNoticeRules.mappingMerchantKey(row.getString("payee"));
+        if(!provider.equals(rule.getString("providerId"))||!kind.equals(rule.getString("kind"))||
+            merchant.isEmpty()||!merchant.equals(BankNoticeRules.mappingMerchantKey(rule.getString("merchant"))))
+            throw new IllegalArgumentException();
+        JSONObject old=getMappings(context,scope);
+        JSONArray rules=old.getJSONArray("rules"),updated=new JSONArray();
+        for(int i=0;i<rules.length();i++){
+            JSONObject previous=rules.getJSONObject(i);
+            if(provider.equals(previous.getString("providerId"))&&kind.equals(previous.getString("kind"))&&
+                merchant.equals(BankNoticeRules.mappingMerchantKey(previous.getString("merchant"))))continue;
+            updated.put(previous);
+        }
+        updated.put(rule);
+        old.put("rules",updated);
+        JSONObject next=prepareMappings(context,scope,expectedRevision,old.toString());
+        row.put("reviewState","simulated");
+        row.put("reviewedAt",System.currentTimeMillis());
+        // Encrypt both before committing. No separate review write can succeed first.
+        String encryptedRows=encrypt(rows.toString()),encryptedMappings=encrypt(next.toString());
+        if(!prefs(context).edit().putString(DATA,encryptedRows).putString(key,encryptedMappings).commit())
+            throw new IllegalStateException();
+        return getMappings(context,scope);
     }
     static synchronized void clear(Context context) throws Exception {
         if(!prefs(context).edit().remove(DATA).remove(IGNORED).putLong(CLEARED_AT,System.currentTimeMillis()).commit())throw new IllegalStateException();

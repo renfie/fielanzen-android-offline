@@ -21,12 +21,12 @@ function editRule(providerId:string,providerName:string,previous:MerchantMapping
   const initialKind=previous?.kind??'expense';
   dlg.innerHTML=`<div class="modal-head"><h2>${previous?t('Regel bearbeiten','Edit rule'):t('Zuordnungsregel hinzufügen','Add mapping rule')}</h2><button type="button" class="btn text close-modal" aria-label="${t('Schließen','Close')}">✕</button></div>
     <form class="modal-body" novalidate><p class="notice">${esc(providerName)} · ${t('Nur Zuordnungssimulation. Keine Buchung.','Mapping simulation only. No booking.')}</p>
-    <div id="mapping-edit-error" role="alert"></div>
     <label class="field">${t('Erkannter Empfänger (genauer Meldungsname)','Detected payee (exact notification name)')}<input id="mapping-merchant" maxlength="100" value="${esc(previous?.merchant??'')}" ${previous?'readonly':''} placeholder="REWE"></label>
     <label class="field">${t('Buchungsart','Direction')}<select id="mapping-kind" ${previous?'disabled':''}><option value="expense" ${initialKind==='expense'?'selected':''}>${t('Ausgabe','Expense')}</option><option value="income" ${initialKind==='income'?'selected':''}>${t('Einnahme','Income')}</option></select></label>
     <div class="field server-search-field"><label for="mapping-category-search">${t('Kategorie zuordnen','Assign category')}</label><div class="category-picker"><input id="mapping-category-search" class="category-query" type="search" autocomplete="off" value="${esc(previous?.category.name??'')}"><div id="mapping-category-menu" class="category-menu" hidden></div></div></div>
-    <div class="field server-search-field"><label for="mapping-payee">${t('Empfänger ersetzen (optional, vorhandener Eintrag)','Replace payee (optional, existing entry)')}</label><div class="payee-picker"><input id="mapping-payee" autocomplete="off" maxlength="100" value="${esc(previous?.payee?.name??'')}" placeholder="${t('Leer = Meldungsname behalten','Empty = keep notification name')}"><div id="mapping-payee-menu" class="payee-menu" hidden></div></div></div>
+    <div class="field server-search-field"><label for="mapping-payee">${t('Empfänger ersetzen (optional)','Replace payee (optional)')}</label><div class="payee-picker"><input id="mapping-payee" autocomplete="off" maxlength="100" value="${esc(previous?.payee?.name??previous?.payeeText??'')}" placeholder="${t('Leer = Meldungsname behalten','Empty = keep notification name')}"><div id="mapping-payee-menu" class="payee-menu" hidden></div></div></div>
     <p class="muted small">${t('Die Regel greift nur bei gleichem Bankprofil, gleicher Buchungsart und gleichem Namen (Groß-/Kleinschreibung egal).','The rule only matches the same profile, direction and name (case-insensitive).')}</p>
+    <div id="mapping-edit-error" role="alert" aria-live="assertive"></div>
     <div class="modal-actions"><button type="button" class="btn secondary close-modal">${t('Abbrechen','Cancel')}</button><button type="submit" class="btn primary">${t('Regel speichern','Save rule')}</button></div></form>`;
   document.body.appendChild(dlg);
   const kind=dlg.querySelector<HTMLSelectElement>('#mapping-kind')!;
@@ -48,11 +48,11 @@ function editRule(providerId:string,providerName:string,previous:MerchantMapping
     const merchant=dlg.querySelector<HTMLInputElement>('#mapping-merchant')!.value.trim();
     const c=categoryId?categories().find(x=>x.id===categoryId&&x.name===category.value):exactSuggestion(categories(),category.value);
     const p=payeeId?choices.payees.find(x=>x.id===payeeId&&x.name===payee.value):exactSuggestion(choices.payees,payee.value);
-    if(!merchant||merchant.length>100||!c||(payee.value.trim()&&!p)){
-      err.className='error';err.textContent=t('Bitte Namen, passende Kategorie und optional einen vorhandenen Empfänger auswählen.','Enter a name, select a matching category and optionally an existing payee.');return;
+    if(!merchant||merchant.length>100||!c||payee.value.trim().length>100){
+      err.className='error';err.textContent=t('Bitte Meldungsnamen und passende Kategorie auswählen.','Enter a notification name and select a matching category.');return;
     }
     busy=true;submit.disabled=true;
-    void save({providerId,merchant,kind:kind.value as PreviewKind,category:{id:c.id,name:c.name},payee:p?{id:p.id,name:p.name}:null}).then(()=>dlg.close())
+    void save({providerId,merchant,kind:kind.value as PreviewKind,category:{id:c.id,name:c.name},payee:p?{id:p.id,name:p.name}:null,...(!p&&payee.value.trim()?{payeeText:payee.value.trim()}:{})}).then(()=>dlg.close())
       .catch(error=>{err.className='error';err.textContent=error instanceof Error?error.message:t('Regel konnte nicht gespeichert werden.','Unable to save rule.');})
       .finally(()=>{busy=false;submit.disabled=false;});
   });
@@ -79,18 +79,18 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
     const saved=data.accounts.find(a=>a.providerId===selectedProvider);
     const account=resolveAccount(data,selectedProvider,choices);
     const rules=data.rules.filter(r=>r.providerId===selectedProvider);
-    content.innerHTML=`<label class="field">${t('Bankprofil','Bank profile')}<select id="mapping-provider">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProvider?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+    content.innerHTML=`<label class="field">${t('Bankprofil','Bank profile')}<select id="mapping-provider">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProvider?'selected':''}>${esc(p.name)} (${data!.rules.filter(r=>r.providerId===p.id).length} ${t('Regeln','rules')})</option>`).join('')}</select></label>
       <p class="muted small">${choices.mode==='server'?t('Zuordnungen für den aktiven Dashboard-Geräteschlüssel.','Mappings for the active dashboard device key.'):t('Zuordnungen für die lokale Finanzverwaltung.','Mappings for local finances.')}</p>
       <label class="field">${t('Standardkonto für dieses Profil','Default account for this profile')}<select id="mapping-account"><option value="">${t('Kein Standardkonto – manuell wählen','No default account – choose manually')}</option>${previewAccounts(choices).map(a=>`<option value="${a.id}" ${account?.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
       ${saved&&!account?`<p class="warning small">${t('Gespeichertes Konto nicht mehr eindeutig verfügbar. Bitte neu zuordnen.','Saved account no longer available unambiguously. Assign again.')}</p>`:''}
       <button type="button" class="btn primary" data-mapping-action="account">${t('Kontozuordnung speichern','Save account mapping')}</button>
       <p class="muted small">${t('Bei mehreren Bankkonten in derselben Bank-App kein pauschales Standardkonto wählen, wenn die Meldung das Konto nicht eindeutig nennt.','For multiple accounts in one bank app, do not set a blanket default if the notification does not identify the account.')}</p>
-      <h3>${t('Empfänger- und Kategorieregeln','Payee and category rules')} (${rules.length})</h3>
+      <h3>${t('Empfänger- und Kategorieregeln','Payee and category rules')} (${rules.length})</h3><p class="muted small">${esc(providerName())} · ${t('auf diesem Gerät gespeichert','saved on this device')}</p>
       <button type="button" class="btn secondary" data-mapping-action="add">${t('+ Regel hinzufügen','+ Add rule')}</button>
       ${rules.length?rules.map((r,i)=>{
         const stale=!choices.categories.some(c=>c.kind===r.kind&&c.id===r.category.id&&c.name===r.category.name)||
           Boolean(r.payee&&!choices.payees.some(p=>p.id===r.payee!.id&&p.name===r.payee!.name));
-        return `<div class="bank-mapping-rule"><strong>${esc(r.merchant)} · ${esc(kindName(r.kind))}</strong><small>${esc(r.category.name)}${r.payee?' · '+esc(r.payee.name):''}</small>
+        return `<div class="bank-mapping-rule"><strong>${esc(r.merchant)} · ${esc(kindName(r.kind))}</strong><small>${esc(r.category.name)}${r.payee||r.payeeText?' · '+esc(r.payee?.name??r.payeeText):''}</small>
           ${stale?`<p class="warning small">${t('Stammdaten geändert – Regel prüfen.','Master data changed – review rule.')}</p>`:''}
           <div class="btn-row"><button type="button" class="btn secondary" data-mapping-action="edit" data-rule-index="${i}">${t('Bearbeiten','Edit')}</button><button type="button" class="btn danger" data-mapping-action="delete" data-rule-index="${i}">${t('Löschen','Delete')}</button></div></div>`;
       }).join(''):`<p class="muted small">${t('Noch keine Regeln. Alternativ bei der Simulation eines Vorschlags eine Zuordnung merken.','No rules yet. Alternatively remember a mapping when simulating a suggestion.')}</p>`}
@@ -114,7 +114,7 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
     if(!data||!good()||await getScope()!==scope)throw new Error(t('Datenquelle gewechselt.','Data source changed.'));
     try{data=await putMappings(scope,next);}
     catch{throw new Error(t('Zuordnungen konnten nicht gespeichert werden. Bitte aktualisieren.','Unable to save mappings. Refresh first.'));}
-    display();if(good())msg.textContent=t('Zuordnung gespeichert.','Mapping saved.');
+    display();if(good())msg.textContent=t('Zuordnung gespeichert und geprüft.','Mapping saved and verified.');
   };
   panel.addEventListener('toggle',()=>{if(container.isConnected){expanded=panel.open;if(panel.open)void refresh();else{data=null;content.innerHTML='';}}});
   outer.addEventListener('toggle',()=>{if(outer.open&&panel.open)void refresh();else if(!outer.open){data=null;content.innerHTML='';}});
@@ -144,6 +144,8 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
     }else if(action==='add'||(action==='edit'&&previous)){
       editRule(provider,providerName(),action==='edit'?previous:undefined,choices,good,async rule=>{
         if(!data||await getScope()!==scope)throw new Error(t('Datenquelle gewechselt.','Data source changed.'));
+        const fresh=await getMappings(scope);
+        if(fresh.revision!==data.revision){data=fresh;display();throw new Error(t('Zuordnungen wurden geändert. Dialog neu öffnen.','Mappings changed. Reopen dialog.'));}
         const latest=getChoices();
         if(!latest.categories.some(c=>c.id===rule.category.id&&c.kind===rule.kind&&c.name===rule.category.name)||
           (rule.payee&&!latest.payees.some(p=>p.id===rule.payee!.id&&p.name===rule.payee!.name)))throw new Error(t('Stammdaten geändert. Dialog neu öffnen.','Master data changed. Reopen dialog.'));

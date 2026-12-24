@@ -12,17 +12,17 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('0.2.14-dev.3 stays between stable 0.2.13 and future 0.2.14',()=>{
+test('0.2.14-dev.4 stays between stable 0.2.13 and future 0.2.14',()=>{
  const pkg=JSON.parse(read('package.json'));
- assert.equal(pkg.version,'0.2.14-dev.3');
- assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.14-dev\.3'/);
+ assert.equal(pkg.version,'0.2.14-dev.4');
+ assert.match(read('src/main.ts'),/export const APP_VERSION='0\.2\.14-dev\.4'/);
  assert.match(read('capacitor.config.ts'),/de\.fielanzen\.offline/);
  const native=read('scripts/configure-android.py');
  assert.match(native,/stable=re\.fullmatch/);
  assert.match(native,/version_code=major\*1000000\+minor\*10000\+patch\*100/);
  assert.match(native,/version_code=int\(alpha\.group\(1\)\)-1/);
  assert.match(native,/version_code=21300\+int\(dev\.group\(1\)\)/);
- assert.ok(21300<21303&&21303<21400,'test build can update stable, and future stable can update test build');
+ assert.ok(21300<21304&&21304<21400,'test build can update stable, and future stable can update test build');
 });
 
 test('release workflow creates regular releases and enforces SemVer ordering',()=>{

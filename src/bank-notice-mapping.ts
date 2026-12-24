@@ -6,7 +6,7 @@ import {checkPreview,prefillPreview,previewAccounts,type PreviewChoices,type Pre
 import type {BankNoticeResult} from './bank-notice-ui.js';
 export type MappingRef={id:number;name:string};
 export type AccountMapping={providerId:string;account:MappingRef};
-export type MerchantMapping={providerId:string;kind:PreviewKind;merchant:string;category:MappingRef;payee:MappingRef|null};
+export type MerchantMapping={providerId:string;kind:PreviewKind;merchant:string;category:MappingRef;payee:MappingRef|null;payeeText?:string};
 export type BankMappings={revision:number;accounts:AccountMapping[];rules:MerchantMapping[]};
 export const emptyMappings=():BankMappings=>({revision:0,accounts:[],rules:[]});
 export const merchantKey=(name:string)=>name.normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase();
@@ -36,8 +36,9 @@ export function resolveMapping(row:BankNoticeResult,data:BankMappings,choices:Pr
   if(account)input.accountId=account.id;
   if(category){input.categoryId=category.id;input.categoryText=category.name;}
   if(payee)input.payee=payee.name;
-  const ready=row.reason==='provisional'&&!row.possibleDuplicate&&row.repeatCount===0&&!!row.payee.trim()&&!!rule&&!stale&&checkPreview(input,row,choices)===null;
-  return {input,account:account?.name,category:category?.name,payee:payee?.name,ready,stale};
+  else if(rule?.payeeText)input.payee=rule.payeeText;
+  const ready=row.reason==='provisional'&&!row.possibleDuplicate&&row.repeatCount===0&&!!row.payee.trim()&&!!rule&&!stale&&!rule.payeeText&&checkPreview(input,row,choices)===null;
+  return {input,account:account?.name,category:category?.name,payee:payee?.name??rule?.payeeText,ready,stale};
 }
 export function setAccountMapping(data:BankMappings,providerId:string,account:MappingRef|null):BankMappings{
   return {...data,accounts:[...data.accounts.filter(a=>a.providerId!==providerId),...(account?[{providerId,account:{id:account.id,name:account.name}}]:[])]};
@@ -57,10 +58,10 @@ export function learnedRule(row:BankNoticeResult,input:PreviewInput,choices:Prev
   if(!canLearnMapping(row)||input.kind!==row.kind||checkPreview(input,row,choices)!==null)return null;
   const category=choices.categories.find(c=>c.id===input.categoryId&&c.kind===row.kind&&c.name===input.categoryText);
   if(!category)return null;
-  // A changed payee may be learned only when it matches one existing master entry.
+  // A free-text alias is local to the rule; it never creates master data.
   const targets=choices.payees.filter(p=>merchantKey(p.name)===merchantKey(input.payee));
   const payee=targets.length===1?targets[0]:undefined;
-  if(!payee&&merchantKey(input.payee)!==merchantKey(row.payee))return null;
+  const alias=input.payee.trim()&&!payee&&merchantKey(input.payee)!==merchantKey(row.payee)?input.payee.trim():'';
   return {providerId:mappingProvider(row),kind:row.kind as PreviewKind,merchant:row.payee.trim(),
-    category:{id:category.id,name:category.name},payee:payee?{id:payee.id,name:payee.name}:null};
+    category:{id:category.id,name:category.name},payee:payee?{id:payee.id,name:payee.name}:null,...(alias?{payeeText:alias}:{})};
 }

@@ -88,6 +88,12 @@ public class FieLanzenBankNoticePlugin extends Plugin {
             call.resolve(status());
         }catch(Exception e){fail(call);}
     }
+    @PluginMethod public void reviewAndRemember(PluginCall call){
+        try{
+            call.resolve(new JSObject(BankNoticeStore.reviewAndRemember(getContext(),call.getString("id",""),
+                call.getString("scope",""),call.getInt("expectedRevision",-1),call.getString("ruleJson","")).toString()));
+        }catch(Exception e){fail(call);}
+    }
     @PluginMethod public void simulate(PluginCall call){
         try{
             String type=call.getString("type","");

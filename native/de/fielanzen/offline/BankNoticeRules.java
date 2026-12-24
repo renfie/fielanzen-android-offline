@@ -44,6 +44,7 @@ final class BankNoticeRules {
     static Fixture fixture(String type) {
         switch(type){
             case "card": case "duplicate": return new Fixture("TEST – Kartenzahlung","Kartenzahlung über 42,85 € bei REWE");
+            case "debit2": return new Fixture("TEST – Lastschrift","Lastschrift über 31,25 EUR von Testanbieter");
             case "debit": return new Fixture("TEST – Lastschrift","Lastschrift über 29,99 EUR von Testanbieter");
             case "income": return new Fixture("TEST – Geldeingang","Geldeingang über 1.250,00 EUR von Test-Arbeitgeber");
             default: throw new IllegalArgumentException("Invalid fixture");
