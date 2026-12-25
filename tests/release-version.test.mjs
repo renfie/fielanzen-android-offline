@@ -64,3 +64,16 @@ test('historical alpha release notes use each version’s actual changelog entry
    }
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('READMEs document the current release only and link to complete bilingual history',()=>{
+ const version=JSON.parse(read('package.json')).version;
+ const semver=/(?:^|[^\d.])(?:v)?(\d+\.\d+\.\d+)(?![\d.])/g;
+ for(const [file,log] of [['README.md','CHANGELOG-OFFLINE.en.md'],['README.de.md','CHANGELOG-OFFLINE.md']]){
+   const doc=read(file);
+   assert.ok(doc.includes('['+version+']('));
+   assert.ok(doc.includes('docs/releases/v'+version+'.md'));
+   assert.ok(doc.includes(']('+log+')'));
+   assert.ok(doc.includes('releases/latest'));
+   for(const match of doc.matchAll(semver))assert.equal(match[1],version,'Historical versions belong in changelogs: '+file);
+ }
+});

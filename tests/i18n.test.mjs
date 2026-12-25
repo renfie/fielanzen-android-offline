@@ -72,7 +72,10 @@ test('one language setting for both modes, no data synchronization, documented r
  assert.doesNotMatch(read('src/i18n.ts'),/fetch\(|apiCall\(|storage\.saveSettings/);
  assert.match(native,/setTitle\(english \? "Unlock FieLanzen"/);
  // Current release identity is checked in release-version.test.mjs.
- for(const p of ['README.md','README.de.md','CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/0\.2\.7/);
+ for(const p of ['CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md']){
+   assert.match(read(p),/## 0\.2\.8(?: |\n)/);
+   assert.match(read(p),/0\.2\.7/); // Superseded intermediate release.
+ }
  const notes=read('docs/releases/v0.2.7.md');
  for(const marker of ['## Änderungen (Deutsch)','## Changes (English)','20700','SHA256'])assert.ok(notes.includes(marker));
  for(const p of ['.github/workflows/checks.yml','.github/workflows/android-apk.yml'])assert.match(read(p),/tests\/i18n\.test\.mjs/);

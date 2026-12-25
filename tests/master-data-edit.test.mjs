@@ -79,5 +79,5 @@ test('server dialog uses server writes only and explicit confirmation',()=>{
  assert.match(main,/masterDataEditSupported=false/);
  assert.match(main,/!repeat&&isMasterDataItemPath/);
  assert.match(read('src/dashboard-api.ts'),/headers\['If-Match'\]=p.ifMatch/);
- for(const p of ['README.md','README.de.md','CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/0\.2\.9/);
+ for(const p of ['CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/## 0\.2\.9(?: |\n)/);
 });

@@ -36,7 +36,7 @@ test('native private preference, shared settings and non-destructive privacy mod
 });
 test('historical 0.2.6 release docs and workflow coverage',()=>{
  // Current release identity is checked in release-version.test.mjs.
- for(const p of ['README.md','README.de.md','CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/0\.2\.6/);
+ for(const p of ['CHANGELOG-OFFLINE.md','CHANGELOG-OFFLINE.en.md'])assert.match(read(p),/## 0\.2\.6(?: |\n)/);
  const notes=read('docs/releases/v0.2.6.md');
  for(const marker of ['## Änderungen (Deutsch)','## Changes (English)','20600','SHA256'])assert.ok(notes.includes(marker));
  for(const p of ['.github/workflows/checks.yml','.github/workflows/android-apk.yml'])assert.match(read(p),/tests\/app-lock-timeout\.test\.mjs/);

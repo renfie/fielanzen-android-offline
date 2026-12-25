@@ -113,6 +113,6 @@ test('version 0.2.5 includes the full German and English documentation',()=>{
   'Stammdaten','Master data','20500','SHA256'])assert.ok(notes.includes(marker),marker);
  assert.match(read('CHANGELOG-OFFLINE.md'),/## 0\.2\.5/);
  assert.match(read('CHANGELOG-OFFLINE.en.md'),/## 0\.2\.5/);
- assert.match(read('README.de.md'),/0\.2\.5/);
- assert.match(read('README.md'),/0\.2\.5/);
+ assert.match(read('README.de.md'),/Stammdatenverwaltung/);
+ assert.match(read('README.md'),/Master data management/);
 });
