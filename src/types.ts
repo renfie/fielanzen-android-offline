@@ -4,10 +4,11 @@
 // This program is free software under the GNU GPL v2.
 // See LICENSE for the complete license text.
 
+import {sameCurrency} from './money.js';
 import type {RecurringRule} from './recurring.js';
 export type BookingType = 'expense' | 'income' | 'transfer';
 export type CategoryKind = 'expense' | 'income';
-export interface Account { id: number; name: string; openingCents: number; }
+export interface Account { id: number; name: string; openingCents: number; currency?:string; decimals?:number; }
 export interface Category { id: number; name: string; kind: CategoryKind; }
 export interface Payee { id: number; name: string; }
 export type AppTheme = 'system' | 'light' | 'dark';
@@ -25,7 +26,7 @@ export interface Booking {
 }
 export type BookingInput = Omit<Booking, 'id' | 'createdAt'>;
 export interface ImportGap { id:number; bookingIds:number[]; templateIds:number[]; }
-export interface ImportAccountCheck { id:number; name:string; expectedCents:number; actualCents:number; differenceCents:number; }
+export interface ImportAccountCheck { id:number; name:string; expectedCents:number; actualCents:number; differenceCents:number; currency?:string;decimals?:number; }
 /** Locally retained audit metadata, also contained in FieLanzen's JSON backups. */
 export interface ImportReport {
   id:string; kind:'import'|'analysis'|'inventory'; createdAt:string; sourceFile:string|null;
@@ -76,6 +77,7 @@ export function checkBooking(input: BookingInput, s: Snapshot): void {
   if (!s.accounts.some(a => a.id === input.accountId)) throw new Error('Bitte ein Konto auswählen.');
   if (input.type === 'transfer') {
     if (input.otherAccountId === null || input.accountId === input.otherAccountId || !s.accounts.some(a => a.id === input.otherAccountId)) throw new Error('Bitte ein anderes Zielkonto auswählen.');
+    if(!sameCurrency(s.accounts.find(a=>a.id===input.accountId),s.accounts.find(a=>a.id===input.otherAccountId)))throw new Error('Umbuchungen zwischen unterschiedlichen Währungen werden nicht unterstützt.');
     if (input.categoryId !== null) throw new Error('Umbuchungen haben keine Kategorie.');
   } else {
     if (input.otherAccountId !== null) throw new Error('Nur Umbuchungen haben ein Zielkonto.');

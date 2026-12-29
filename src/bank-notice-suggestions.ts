@@ -3,6 +3,7 @@
 // See LICENSE for the complete license text.
 
 import {bankNoticePlugin,bankNoticeAvailable,type BankNoticeResult,type BankNoticeStatus} from './bank-notice-ui.js';
+import {currencySpec,formatMoney,minorInput} from './money.js';
 import {checkPreview,openSuggestions,previewAccounts,type PreviewChoices,type PreviewInput} from './bank-notice-preview.js';
 import {attachDialogSuggestions,exactSuggestion,suggestionMenuHtml,type SuggestionOption} from './suggestion-ui.js';
 import {uiEnglish} from './i18n.js';
@@ -13,7 +14,7 @@ const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;'
 const localDate=(ms:number)=>Number.isFinite(ms)?new Date(ms).toLocaleString(uiEnglish()?'en-GB':'de-DE'):'';
 const amountLabel=(row:BankNoticeResult)=>{
   if(typeof row.amountMinor!=='number'||!Number.isSafeInteger(row.amountMinor)||row.amountMinor<=0)return t('Betrag prüfen','Review amount');
-  return (row.kind==='income'?'+':row.kind==='expense'?'−':'')+new Intl.NumberFormat(uiEnglish()?'en-GB':'de-DE',{style:'currency',currency:'EUR'}).format(row.amountMinor/100);
+  return (row.kind==='income'?'+':row.kind==='expense'?'−':'')+formatMoney(row.amountMinor,currencySpec(row),uiEnglish()?'en-GB':'de-DE');
 };
 const kindLabel=(row:BankNoticeResult)=>row.kind==='income'?t('Einnahme','Income'):row.kind==='expense'?t('Ausgabe','Expense'):t('Buchungsart prüfen','Review direction');
 let expanded=true;
@@ -29,13 +30,13 @@ export function bankNoticeSuggestionsHtml():string{
 }
 function rowHtml(row:BankNoticeResult,provider:string,assignment:ReturnType<typeof resolveMapping>):string{
   return `<article class="bank-suggestion-row">
-    <div class="bank-suggestion-line"><div><strong>${esc(row.payee||t('Empfänger nicht aus Meldung ermittelt','Payee not determined from notification'))}</strong><small>${esc(provider)} · ${esc(kindLabel(row))}</small><small>${esc(localDate(row.postedAt))}</small></div>
+    <div class="bank-suggestion-line"><div><strong>${esc(row.payee||t('Empfänger nicht aus Meldung ermittelt','Payee not determined from notification'))}</strong><small>${esc(provider)} · ${esc(kindLabel(row))} · ${esc(currencySpec(row).currency)}</small><small>${esc(localDate(row.postedAt))}</small></div>
     <strong class="bank-suggestion-amount ${row.kind==='income'?'income':row.kind==='expense'?'expense':''}">${esc(amountLabel(row))}</strong></div>
     ${row.possibleDuplicate?`<p class="warning small">${t('Mögliches Duplikat – vor Übernahme prüfen.','Possible duplicate – review before accepting.')}</p>`:''}
     ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
     ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständig zugeordnet – prüfen','Fully mapped – review')}</p>`:assignment.stale?`<p class="warning small">${t('Zuordnung veraltet – bitte prüfen','Mapping outdated – review required')}</p>`:''}
     ${row.kind==='unknown'?`<p class="warning small">${t('Buchungsart nicht eindeutig erkannt – bitte auswählen.','Booking direction unclear – please select.')}</p>`:''}
-    ${row.amountMinor==null?`<p class="warning small">${row.reason==='multiple_amounts'?t('Mehrere Beträge erkannt – bitte prüfen.','Multiple amounts detected – please review.'):t('Kein eindeutiger EUR-Betrag erkannt – Originalmeldung prüfen.','No unambiguous EUR amount detected – check the original notification.')}</p>`:''}
+    ${row.amountMinor==null?`<p class="warning small">${row.reason==='multiple_amounts'?t('Mehrere Beträge erkannt – bitte prüfen.','Multiple amounts detected – please review.'):t('Kein eindeutiger Betrag in der Profilwährung erkannt – Originalmeldung prüfen.','No unambiguous amount in the profile currency detected – check the original notification.')}</p>`:''}
     ${!assignment.account||!assignment.category?`<p class="muted small">${t('Konto und Kategorie ohne passende Zuordnung bitte auswählen.','Select the account and category if not already mapped.')}</p>`:''}
     <div class="btn-row"><button type="button" class="btn primary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="review">${t('Prüfen','Review')}</button>
     <button type="button" class="btn secondary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="dismissed">${t('Verwerfen','Dismiss')}</button></div></article>`;
@@ -71,7 +72,7 @@ function previewError(code:string):string{
     kind:['Bitte eine Buchungsart auswählen.','Select a booking direction.'],
     amount:['Bitte einen gültigen positiven Betrag eingeben.','Enter a valid positive amount.'],
     date:['Bitte ein gültiges Datum eingeben.','Enter a valid date.'],
-    account:['Bitte ein aktives EUR-Konto auswählen.','Select an active EUR account.'],
+    account:['Bitte ein aktives Konto mit passender Währung auswählen.','Select an active account with matching currency.'],
     category:['Bitte eine passende Kategorie aus der Liste auswählen.','Select a matching category from the list.'],
     length:['Empfänger oder Notiz ist zu lang.','Payee or note is too long.'],
     duplicate:['Bitte das mögliche Duplikat ausdrücklich bestätigen.','Explicitly acknowledge the possible duplicate.']};
@@ -84,7 +85,8 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
   const choices=getChoices();
   const assignment=resolveMapping(row,mappings,choices);
   const initial=assignment.input;
-  const accounts=previewAccounts(choices);
+  const spec=currencySpec(row);
+  const accounts=previewAccounts(choices,spec);
   const dlg=document.createElement('dialog');dlg.id='bank-suggestion-preview';
   dlg.innerHTML=`<div class="modal-head"><h2>${t('Buchungsvorschlag prüfen','Review booking suggestion')}</h2><button type="button" class="btn text close-modal" aria-label="${t('Schließen','Close')}">✕</button></div>
     <form class="modal-body" novalidate>
@@ -94,9 +96,9 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
     ${assignment.stale?`<p class="warning small">${t('Stammdaten einer Zuordnung haben sich geändert. Bitte neu auswählen.','Mapping master data changed. Choose again.')}</p>`:''}
     ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständig vorausgefüllt. Bitte prüfen und bestätigen.','Fully prefilled. Review and confirm.')}</p>`:''}
     <div class="form-grid"><label class="field">${t('Art','Type')}<select id="bank-preview-kind"><option value="">${t('Bitte wählen','Please select')}</option><option value="expense" ${initial.kind==='expense'?'selected':''}>${t('Ausgabe','Expense')}</option><option value="income" ${initial.kind==='income'?'selected':''}>${t('Einnahme','Income')}</option></select></label>
-    <label class="field">${t('Betrag (EUR)','Amount (EUR)')}<input id="bank-preview-amount" inputmode="decimal" type="text" value="${esc(initial.amount)}" placeholder="0,00"></label></div>
+    <label class="field">${t('Betrag','Amount')} (${esc(spec.currency)})<input id="bank-preview-amount" inputmode="decimal" type="text" value="${esc(initial.amount)}" placeholder="${esc(minorInput(0,spec))}"></label></div>
     <label class="field">${t('Konto','Account')}<select id="bank-preview-account"><option value="">${t('Bitte wählen','Please select')}</option>${accounts.map(a=>`<option value="${esc(a.id)}" ${initial.accountId===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
-    ${!accounts.length?`<p class="muted small">${t('Keine aktiven EUR-Konten verfügbar. Bitte Stammdaten der aktiven Datenquelle prüfen.','No active EUR accounts available. Check the active source master data.')}</p>`:''}
+    ${!accounts.length?`<p class="muted small">${t('Keine aktiven Konten mit passender Währung verfügbar. Bitte Stammdaten der aktiven Datenquelle prüfen.','No active account with matching currencys available. Check the active source master data.')}</p>`:''}
     <div class="field server-search-field"><label for="bank-preview-category-search">${t('Kategorie','Category')}</label><div class="category-picker"><input id="bank-preview-category-search" class="category-query" type="search" autocomplete="off" placeholder="${t('Kategorie suchen','Search categories')}" value="${esc(initial.categoryText)}"><div id="bank-preview-category-menu" class="category-menu" hidden></div></div><span class="field-help">${t('Pfeil: alle Kategorien einschließlich Unterkategorien.','Arrow: all categories, including subcategories.')}</span></div>
     <label class="field">${t('Datum','Date')}<input type="date" id="bank-preview-date" value="${esc(initial.date)}"><span class="field-help">${t('Datum der Meldung – gegebenenfalls anpassen.','Notification date – adjust if needed.')}</span></label>
     <div class="field server-search-field"><label for="bank-preview-payee">${t('Empfänger / Zahler (optional)','Payee / payer (optional)')}</label><div class="payee-picker"><input id="bank-preview-payee" autocomplete="off" maxlength="100" value="${esc(initial.payee)}"><div id="bank-preview-payee-menu" class="payee-menu" hidden></div></div></div>

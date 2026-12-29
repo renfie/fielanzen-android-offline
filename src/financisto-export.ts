@@ -11,6 +11,7 @@
  * Recurring templates are exported only after an explicit user opt-in.
  * Restoring them into Financisto can activate schedules; never include by default.
  */
+import {currencySpec,sameCurrency,euro} from './money.js';
 import {accountBalance} from './types.js';
 import type {Snapshot,Booking} from './types.js';
 import {validateSnapshot} from './backup.js';
@@ -71,9 +72,11 @@ export async function exportFinancistoCompatible(snapshot:Snapshot,original?:Fil
   options={includeScheduled:true};
   const data=validateSnapshot(snapshot);
   if(!original)return exportFinancistoStandalone(data,options);
+  if(data.accounts.some(a=>!sameCurrency(a,euro)))throw new Error('Financisto-Export mit Originalvorlage ist nur für EUR möglich. Bitte den eigenständigen Export verwenden.');
   const originalPlain=await expandGzip(await original.arrayBuffer());
   const source=parseLegacyText(originalPlain);
   const baseline=convertLegacyTables(source);
+  if(baseline.snapshot.accounts.some(a=>!sameCurrency(a,euro)))throw new Error('Financisto-Originalvorlage enthält Fremdwährungen. Bitte den eigenständigen Export verwenden.');
   const originalBookings=new Map(baseline.snapshot.bookings.map(b=>[b.id,b]));
   const currentBookings=new Map(data.bookings.map(b=>[b.id,b]));
   const baselineAccounts=new Set(baseline.snapshot.accounts.map(a=>a.id));
@@ -243,13 +246,22 @@ export async function exportFinancistoStandalone(snapshot:Snapshot,options:Legac
   // The original Android restorer does not report every SQLite insert failure:
   // a syntactically valid file with missing currency.title can restore empty.
   const parts=["PACKAGE:ru.orangesoftware.financisto\nVERSION_CODE:117\nVERSION_NAME:1.8.2\nDATABASE_VERSION:217\nFIELANZEN_EXPORTER_VERSION:20\n#START\n"];
-  parts.push(record('currency',{_id:'1',name:'EUR',title:'Euro',symbol:'€',
-    is_default:'1',decimals:'2',decimal_separator:"','",group_separator:"'.'",
-    symbol_format:'RS',updated_on:'0'}));
+  const currencyIds=new Map<string,string>();
+  for(const a of data.accounts){
+    const spec=currencySpec(a);
+    if(currencyIds.has(spec.currency))continue;
+    const id=String(currencyIds.size+1);
+    currencyIds.set(spec.currency,id);
+    const title=new Intl.DisplayNames(['en'],{type:'currency'}).of(spec.currency)??spec.currency;
+    const symbol=new Intl.NumberFormat('en',{style:'currency',currency:spec.currency,currencyDisplay:'narrowSymbol'}).formatToParts(0).find(p=>p.type==='currency')?.value??spec.currency;
+    parts.push(record('currency',{_id:id,name:spec.currency,title,symbol,
+      is_default:id==='1'?'1':'0',decimals:String(spec.decimals),decimal_separator:"','",group_separator:"'.'",
+      symbol_format:'RS',updated_on:'0'}));
+  }
   for(const account of [...data.accounts].sort((a,b)=>a.id-b.id)){
     parts.push(record('account',{
       _id:String(account.id),title:account.name,creation_date:String(Date.now()),
-      currency_id:'1',total_amount:String(accountBalance(data,account.id)),
+      currency_id:currencyIds.get(currencySpec(account).currency)!,total_amount:String(accountBalance(data,account.id)),
       type:'CASH',sort_order:'0',is_active:'1',is_include_into_totals:'1',
       last_category_id:'0',last_account_id:'0',total_limit:'0',card_issuer:'VISA',
       closing_day:'0',payment_day:'0',last_transaction_date:'0',updated_on:'0'

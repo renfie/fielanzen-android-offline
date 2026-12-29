@@ -2,6 +2,7 @@
 // Copyright (C) 2026 René Fieler (RenFie)
 // See LICENSE for the complete license text.
 
+import {currencySpec,euro} from './money.js';
 import {checkPreview,prefillPreview,previewAccounts,type PreviewChoices,type PreviewInput,type PreviewKind} from './bank-notice-preview.js';
 import type {BankNoticeResult} from './bank-notice-ui.js';
 export type MappingRef={id:number;name:string};
@@ -18,16 +19,16 @@ export function findMerchantRule(data:BankMappings,providerId:string,kind:string
   return matches.length===1?matches[0]:undefined;
 }
 const matchesRef=(item:MappingRef,ref:MappingRef)=>item.id===ref.id&&item.name===ref.name;
-export const resolveAccount=(data:BankMappings,providerId:string,choices:PreviewChoices)=>{
+export const resolveAccount=(data:BankMappings,providerId:string,choices:PreviewChoices,spec=euro)=>{
   const candidates=data.accounts.filter(a=>a.providerId===providerId);
-  return candidates.length===1?previewAccounts(choices).find(a=>matchesRef(a,candidates[0]!.account)):undefined;
+  return candidates.length===1?previewAccounts(choices,spec).find(a=>matchesRef(a,candidates[0]!.account)):undefined;
 };
 export function resolveMapping(row:BankNoticeResult,data:BankMappings,choices:PreviewChoices):{
   input:PreviewInput;account?:string;category?:string;payee?:string;ready:boolean;stale:boolean
 }{
   const input=prefillPreview(row);
   const provider=mappingProvider(row);
-  const account=resolveAccount(data,provider,choices);
+  const account=resolveAccount(data,provider,choices,currencySpec(row));
   const rule=findMerchantRule(data,provider,row.kind,row.payee);
   // A stale or missing ID/name never silently resolves to a different master datum.
   const category=rule?choices.categories.find(c=>c.kind===row.kind&&matchesRef(c,rule.category)):undefined;

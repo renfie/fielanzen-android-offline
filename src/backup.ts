@@ -8,11 +8,12 @@ import {validateRule} from './recurring.js';
 import {validateImportReports} from './import-report.js';
 import type {Account, Booking, BookingInput, Category, Payee, Snapshot, AppSettings} from './types.js';
 import {defaultSettings} from './types.js';
+import {currencySpec,checkCurrencySet,sameCurrency,euro} from './money.js';
 import {checkBooking} from './types.js';
 
 /** FieLanzen's own portable JSON format. NOT a Financisto .backup file. */
 export const BACKUP_FORMAT = 'fielanzen-offline';
-export const BACKUP_SCHEMA = 4;
+export const BACKUP_SCHEMA = 5;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const safeId = (id: unknown) => Number.isSafeInteger(id) && Number(id) > 0;
 const safeCents = (cents: unknown) => Number.isSafeInteger(cents);
@@ -72,9 +73,10 @@ export function validateSnapshot(raw: unknown): Snapshot {
   assert(Array.isArray(rawBookings) && rawBookings.length <= 500000, 'Buchungen fehlen oder Anzahl zu groß');
   const accounts: Account[] = rawAccounts.map((v: unknown) => {
     assert(record(v) && safeId(v.id) && shortName(v.name) && safeCents(v.openingCents), 'ungültiges Konto');
-    return {id: v.id as number, name: (v.name as string).trim(), openingCents: v.openingCents as number};
+    const spec=currencySpec(v);
+    return {id: v.id as number, name: (v.name as string).trim(), openingCents: v.openingCents as number,...(sameCurrency(spec,euro)?{}:spec)};
   });
-  checkUnique(accounts, 'Konten');
+  checkUnique(accounts, 'Konten');checkCurrencySet(accounts);
   const categories: Category[] = rawCategories.map((v: unknown) => {
     assert(record(v) && safeId(v.id) && shortName(v.name) && (v.kind === 'expense' || v.kind === 'income'), 'ungültige Kategorie');
     return {id: v.id as number, name: (v.name as string).trim(), kind: v.kind as Category['kind']};
@@ -125,9 +127,10 @@ export function validateSnapshot(raw: unknown): Snapshot {
   return {...s, bookings, recurringRules, importReports, settings: validateSettings(raw.settings, accounts)};
 }
 
+const needsCurrencySchema=(snapshot:Snapshot)=>snapshot.accounts.some(a=>!sameCurrency(a,euro))||snapshot.importReports.some(r=>r.accountChecks.some(a=>!sameCurrency(a,euro)));
 export function exportBackup(snapshot: Snapshot): string {
   const checked = validateSnapshot(snapshot);
-  return JSON.stringify({format: BACKUP_FORMAT, schemaVersion: BACKUP_SCHEMA, exportedAt: new Date().toISOString(), data: checked},null,2);
+  return JSON.stringify({format: BACKUP_FORMAT, schemaVersion: needsCurrencySchema(checked)?BACKUP_SCHEMA:4, exportedAt: new Date().toISOString(), data: checked},null,2);
 }
 
 export function parseBackup(source: string): {snapshot: Snapshot; exportedAt: string} {
@@ -135,7 +138,9 @@ export function parseBackup(source: string): {snapshot: Snapshot; exportedAt: st
   try {parsed = JSON.parse(source);} catch {throw new Error('Keine gültige JSON-Sicherungsdatei.');}
   assert(record(parsed), 'Dateiformat ist falsch');
   assert(parsed.format === BACKUP_FORMAT, 'kein FieLanzen-Offline-Backup; Financisto-.backup wird später separat unterstützt');
-  assert(parsed.schemaVersion === 1 || parsed.schemaVersion === 2 || parsed.schemaVersion === 3 || parsed.schemaVersion === BACKUP_SCHEMA, 'unbekannte Sicherungsversion');
+  assert(parsed.schemaVersion === 1 || parsed.schemaVersion === 2 || parsed.schemaVersion === 3 || parsed.schemaVersion === 4 || parsed.schemaVersion === BACKUP_SCHEMA, 'unbekannte Sicherungsversion');
   assert(typeof parsed.exportedAt === 'string' && !Number.isNaN(Date.parse(parsed.exportedAt)), 'Exportdatum fehlt');
-  return {snapshot: validateSnapshot(parsed.data), exportedAt: parsed.exportedAt};
+  const snapshot=validateSnapshot(parsed.data);
+  assert(parsed.schemaVersion===BACKUP_SCHEMA||!needsCurrencySchema(snapshot),'Währungen benötigen Sicherungsversion 5');
+  return {snapshot, exportedAt: parsed.exportedAt};
 }

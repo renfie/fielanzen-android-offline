@@ -5,6 +5,7 @@
 // See LICENSE for the complete license text.
 
 /** Import audit records are strictly local; no telemetry or server calls. */
+import {currencySpec,sameCurrency,euro} from './money.js';
 import type {ImportReport,ImportGap,Snapshot} from './types.js';
 import type {LegacyConversion} from './financisto.js';
 export const REPORT_LIMIT=10;
@@ -54,7 +55,7 @@ export function validateImportReports(raw:unknown):ImportReport[]{
       check(isObject(a)&&positive(a.id)&&reasonableString(a.name,100)&&['expectedCents','actualCents','differenceCents'].every(k=>Number.isSafeInteger(a[k])),'Kontenabgleich-Werte');
       check((a.actualCents as number)-(a.expectedCents as number)===a.differenceCents,'Kontenabgleich-Differenz');
       return {id:a.id as number,name:a.name as string,expectedCents:a.expectedCents as number,
-        actualCents:a.actualCents as number,differenceCents:a.differenceCents as number};
+        actualCents:a.actualCents as number,differenceCents:a.differenceCents as number,...(sameCurrency(a,euro)?{}:currencySpec(a))};
     });
     check(Array.isArray(item.notes)&&item.notes.length<=100&&item.notes.every((n:unknown)=>reasonableString(n,4000)),'Hinweise');
     return {id,kind:item.kind,createdAt:item.createdAt as string,sourceFile:item.sourceFile as string|null,

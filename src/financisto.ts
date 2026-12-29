@@ -5,11 +5,12 @@
 // See LICENSE for the complete license text.
 
 /** Import from the legacy gzip-based Financisto .backup export.
- *  Supports only single-currency EUR backups (two decimal places).
+ *  Supports explicitly identified currencies; cross-currency transfers are rejected.
  *  Converts authoritative current balance to an opening balance by reversing every imported ledger entry.
  *  Never mutates the active database; caller must explicitly confirm replacement.
  */
 import type {Account,Booking,Category,Payee,Snapshot,BookingType,ImportGap} from './types.js';
+import {currencySpec,sameCurrency,euro} from './money.js';
 import {accountBalance} from './types.js';
 import {nextDueDate,validDate} from './recurring.js';
 import type {RecurringRule} from './recurring.js';
@@ -107,7 +108,7 @@ export function parseLegacyText(text:string):Tables{
   if(!result.account.length) throw new Error('Financisto: Konten fehlen.');
   return result;
 }
-export interface AccountAudit {id:number; name:string; expectedCents:number; actualCents:number; differenceCents:number;}
+export interface AccountAudit {id:number; name:string; expectedCents:number; actualCents:number; differenceCents:number; currency?:string;decimals?:number;}
 export interface LegacyConversion {
   snapshot:Snapshot; notes:string[]; skippedTemplates:number; importedTemplates:number;
   accountChecks:AccountAudit[]; missingPayeeIds:number; affectedPayeeBookings:number;
@@ -123,10 +124,11 @@ export function convertLegacyTables(tables:Tables, asOf?:string):LegacyConversio
     const id=safeId(a._id,'Konto');
     const currency=rowRef(currencyMap,safeId(a.currency_id,'Währung'),'Währung');
     const decimals=safeNumber(currency.decimals,'Währungs-Nachkommastellen');
-    if(decimals!==2 || !(String(currency.name).toUpperCase()==='EUR'||String(currency.name).toLowerCase()==='euro'||currency.symbol==='€'))
-      throw new Error(`Konto „${a.title}“ hat keine unterstützte EUR-Währung mit zwei Nachkommastellen. Import abgebrochen.`);
-    return {id,name:uniqueName(a.title??'',id,accountNames),openingCents:safeNumber(a.total_amount,'Kontostand')};
+    const code=String(currency.name).trim().toUpperCase();
+    const spec=currencySpec({currency:code==='EURO'?'EUR':code,decimals});
+    return {id,name:uniqueName(a.title??'',id,accountNames),openingCents:safeNumber(a.total_amount,'Kontostand'),...(sameCurrency(spec,euro)?{}:spec)};
   });
+  const accountSpecs=new Map(accounts.map(a=>[a.id,currencySpec(a)]));
   const payeeNames=new Set<string>();const payees:Payee[]=tables.payee.map(p=>({
     id:safeId(p._id,'Empfänger'),name:uniqueName(p.title??'',safeId(p._id,'Empfänger'),payeeNames)
   }));
@@ -192,6 +194,7 @@ export function convertLegacyTables(tables:Tables, asOf?:string):LegacyConversio
     const to=row.to_account_id? safeNumber(row.to_account_id,'Zielkonto'):0;
     if(to && !accountMap.has(to)) throw new Error(`Financisto: Zielkonto von Buchung ${id} fehlt.`);
     if(to===from) throw new Error(`Financisto: Umbuchung ${id} auf dasselbe Konto.`);
+    if(to&&(!sameCurrency(accountSpecs.get(from),accountSpecs.get(to))||(row.to_amount!==undefined&&safeNumber(row.to_amount,'Zielbetrag')!==Math.abs(amount))))throw new Error(`Financisto: Umbuchung ${id} mit unterschiedlichen Währungen oder Beträgen nicht unterstützt. Import abgebrochen.`);
     if(to && amount>0) throw new Error(`Financisto: ungewöhnliche Umbuchung ${id} mit positivem Quellbetrag; manuelle Prüfung nötig.`);
     const dateMillis=safeNumber(row.datetime,'Buchungsdatum');
     const type:BookingType=to?'transfer':amount>0?'income':'expense';
@@ -256,7 +259,7 @@ export function convertLegacyTables(tables:Tables, asOf?:string):LegacyConversio
     }
     const from=Number(item.from_account_id??0),to=Number(item.to_account_id??0),amount=Number(item.from_amount??'');
     if(!Number.isSafeInteger(amount)||amount===0||!accountMap.has(from)||
-       (to!==0 && (!accountMap.has(to)||to===from||amount>=0))){
+       (to!==0 && (!accountMap.has(to)||to===from||amount>=0||!sameCurrency(accountSpecs.get(from),accountSpecs.get(to))||(item.to_amount!==undefined&&Number(item.to_amount)!==Math.abs(amount))))){
       unsupportedTemplates.push(templateId);continue;
     }
     const type:BookingType=to?'transfer':amount>0?'income':'expense';
@@ -312,12 +315,12 @@ export function convertLegacyTables(tables:Tables, asOf?:string):LegacyConversio
   const accountChecks:AccountAudit[]=snapshot.accounts.map(a=>{
     const actualCents=accountBalance(snapshot,a.id);
     const expectedCents=safeNumber(rowRef(accountMap,a.id,'Konto').total_amount,'Kontostand');
-    return {id:a.id,name:a.name,expectedCents,actualCents,differenceCents:actualCents-expectedCents};
+    return {id:a.id,name:a.name,expectedCents,actualCents,differenceCents:actualCents-expectedCents,...(sameCurrency(a,euro)?{}:currencySpec(a))};
   });
   if(accountChecks.some(x=>x.differenceCents!==0)) throw new Error('Financisto: Kontostandsabgleich fehlgeschlagen. Keine Daten übernommen.');
   const notes=['Anfangsbestände aus Financisto-Kontoständen und importierten Buchungen rückgerechnet; die Salden stimmen rechnerisch mit dem Backup überein.',
     `${recurringRules.length} wiederkehrende Vorlage(n) übernommen, alle deaktiviert. Vor einer Aktivierung manuell prüfen; es werden keine historischen Termine automatisch nachgebucht.`];
-  if(zeroBookingIds.length) notes.push(`Hinweis: ${zeroBookingIds.length} Nullbuchung${zeroBookingIds.length===1?'':'en'} mit 0,00 € werden mit Original-ID, Datum, Kategorie, Empfänger und Notiz übernommen (keine Saldoänderung). Ohne Zielkonto ist die Buchungsart mangels Vorzeichen als Ausgabe eingeordnet. IDs: ${zeroBookingIds.slice(0,20).join(', ')}${zeroBookingIds.length>20?' …':''}. Bitte nach dem Import prüfen.`);
+  if(zeroBookingIds.length) notes.push(`Hinweis: ${zeroBookingIds.length} Nullbuchung${zeroBookingIds.length===1?'':'en'} mit Betrag 0 werden mit Original-ID, Datum, Kategorie, Empfänger und Notiz übernommen (keine Saldoänderung). Ohne Zielkonto ist die Buchungsart mangels Vorzeichen als Ausgabe eingeordnet. IDs: ${zeroBookingIds.slice(0,20).join(', ')}${zeroBookingIds.length>20?' …':''}. Bitte nach dem Import prüfen.`);
   if(missingPayeeIds.size) notes.push(`Hinweis: ${missingPayeeIds.size} verschiedene im Backup nicht enthaltene Empfänger-IDs (möglicherweise früher gelöscht), in ${affectedPayeeBookings} Buchungen referenziert, wurden mit Platzhaltern erhalten (weitere Referenzen in Vorlagen möglich). Betroffene IDs: ${[...missingPayeeIds].slice(0,12).join(', ')}${missingPayeeIds.size>12?' …':''}. Bitte nach dem Import prüfen.`);
   if(missingCategoryIds.size) notes.push(`Hinweis: ${missingCategoryIds.size} im Backup nicht enthaltene Kategorien wurden als „Unbekannte Kategorie (ID …)“ angelegt. Betroffene IDs: ${[...missingCategoryIds].slice(0,12).join(', ')}${missingCategoryIds.size>12?' …':''}. Bitte nach dem Import prüfen.`);
   if(skippedTemplates)notes.push(`Hinweis: ${skippedTemplates} wiederkehrende Vorlagen haben ein nicht unterstütztes oder unvollständiges Wiederholungsformat und wurden NICHT übernommen (IDs: ${unsupportedTemplates.slice(0,15).join(', ')}${skippedTemplates>15?' …':''}).`);

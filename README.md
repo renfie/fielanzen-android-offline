@@ -8,20 +8,20 @@
 
 <p align="center"><strong>A standalone Android personal-finance app — local or connected to the finance dashboard.</strong></p>
 
-**Current version:** [0.2.15](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.15) · **Android package ID:** `de.fielanzen.offline`
+**Current version:** [0.2.16](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.16) · **Android package ID:** `de.fielanzen.offline`
 
-**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.15.md)
+**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.16.md)
 
 FieLanzen Offline is a standalone Android application built with **TypeScript, Capacitor and SQLite**. Manage personal finances without a server or optionally connect to the Mobile API of the separately developed [finance dashboard](https://github.com/renfie/financisto-dashboard). Both data sources remain strictly separate; there is no automatic synchronization or merging.
 
 ## What's new in the current release
 
-- **Bank notifications:** Recognize “Geldausgang” (outgoing payment) and amounts denoted by “Euro”, EUR or €, including before sentence punctuation.
-- Unchanged legacy default recognition phrases receive the fix on loading; custom profile settings and mappings are preserved.
-- Booking proposals explain missing or ambiguous information more clearly. Generic transaction alerts do not establish a payee or category.
-- Notification recognition remains limited to EUR accounts; other currencies are not prefilled as EUR.
+- **International currencies:** Local accounts with their own currency and decimal precision; totals are separated by currency. Existing EUR data is unchanged.
+- Configure currency, additional currency aliases and number format per bank profile; supported new banks do not need an app update.
+- Booking proposals work with matching accounts in local and dashboard modes. No automatic conversion or booking.
+- Foreign-currency backups use JSON schema 5. EUR backups remain compatible.
 
-[Full release notes](docs/releases/v0.2.15.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
+[Full release notes](docs/releases/v0.2.16.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
 
 ## Features
 
@@ -54,13 +54,17 @@ FieLanzen Offline is a standalone Android application built with **TypeScript, C
 ## Set up bank notifications
 
 1. Open **More → Bank notifications → Open Android access** and explicitly grant notification access.
-2. Review a predefined bank profile or select **+ Add bank**. Choose an installed app or enter its exact package name. Configure transaction, income, expense and payee marker phrases and the EUR amount format.
+2. Review a predefined bank profile or select **+ Add bank**. Choose an installed app or enter its exact package name. Configure transaction, income, expense and payee marker phrases and currency (ISO code), decimal places, currency aliases and number format.
 3. Check sample message text without saving a booking, save the profile, then enable it.
 4. Under **Accounts & mapping rules**, optionally configure a unique default account and payee/category mappings for each profile.
 5. Review and confirm new proposals under **Bookings → Booking suggestions**. You can remember the mapping for subsequent notifications.
 6. Clear completed notifications in the history or revoke Android access at any time.
 
-The comdirect profile is provisional. Additional banks using supported EUR formats can be configured without an app update. Other currencies or formats beyond the configuration options may require further development. There is no unattended booking, access to bank APIs or historical notification scan. Profiles and mappings are stored encrypted on-device and are not part of finance backups.
+The comdirect profile is provisional. Additional banks and currencies using supported number formats can be configured without an app update. Each bank profile has one currency. Amounts require an explicit currency token and matching precision; review unclear notifications manually. There is no unattended booking, access to bank APIs or historical notification scan. Profiles and mappings are stored encrypted on-device and are not part of finance backups.
+
+## Offline currencies
+
+Select a currency when creating an account; existing account currencies are fixed. Reports and totals are separated by currency. Cross-currency transfers are not supported. Standalone Financisto export supports multiple currencies; original-template export is EUR-only. JSON backups with foreign currencies require this app version or later.
 
 ## Connect to the finance dashboard
 

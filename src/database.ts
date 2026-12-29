@@ -6,6 +6,7 @@ import {connectExistingLedger} from './sqlite-connection.js';
 // See LICENSE for the complete license text.
 
 import type { Account, Booking, BookingInput, Category, CategoryKind, Payee, Snapshot, ImportReport, AppSettings } from './types.js';
+import {currencySpec,checkCurrencySet,type CurrencySpec} from './money.js';
 import { checkBooking } from './types.js';
 import {validateSettings,validateSnapshot} from './backup.js';
 import {prependReport} from './import-report.js';
@@ -16,7 +17,7 @@ import {planAccountReconciliation} from './reconcile.js';
 interface Storage {
   readonly name: string;
   read(): Promise<Snapshot>;
-  addAccount(name: string, openingCents: number): Promise<void>;
+  addAccount(name: string, openingCents: number,currency?:CurrencySpec): Promise<void>;
   updateAccount(id: number, name: string, openingCents: number): Promise<void>;
   removeAccount(id: number): Promise<void>;
   reconcileAccount(id:number,targetCents:number,date:string,note:string):Promise<boolean>;
@@ -91,11 +92,12 @@ class BrowserStorage implements Storage {
     const settings=validateSettings(record?.value,accounts);
     return {accounts, categories, payees, bookings, recurringRules, importReports,settings};
   }
-  async addAccount(raw: string, openingCents: number): Promise<void> {
+  async addAccount(raw: string, openingCents: number,currency?:CurrencySpec): Promise<void> {
     const name = assertName(raw, 'Kontoname');
     if (!Number.isSafeInteger(openingCents)) throw new Error('Ungültiger Anfangsbestand.');
-    checkedDuplicate((await this.read()).accounts, name);
-    await this.tx('accounts', 'readwrite', s => s.add({name, openingCents}));
+    const accounts=(await this.read()).accounts,spec=currencySpec(currency);
+    checkedDuplicate(accounts,name);checkCurrencySet([...accounts,spec]);
+    await this.tx('accounts', 'readwrite', s => s.add({name, openingCents,...spec}));
   }
   async updateAccount(id: number, raw: string, openingCents: number): Promise<void> {
     const name = assertName(raw,'Kontoname');
@@ -103,7 +105,7 @@ class BrowserStorage implements Storage {
     const snapshot = await this.read();
     if (!snapshot.accounts.some(a => a.id === id)) throw new Error('Konto nicht gefunden.');
     checkedDuplicate(snapshot.accounts,name,id);
-    await this.tx('accounts','readwrite',s=>s.put({id,name,openingCents}));
+    await this.tx('accounts','readwrite',s=>s.put({...snapshot.accounts.find(a=>a.id===id)!,id,name,openingCents}));
   }
   async reconcileAccount(id:number,targetCents:number,date:string,note:string):Promise<boolean>{
     const snapshot=await this.read();
@@ -268,7 +270,8 @@ class NativeStorage implements Storage {
       CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS accounts (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-        opening_cents INTEGER NOT NULL DEFAULT 0
+        opening_cents INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'EUR', decimals INTEGER NOT NULL DEFAULT 2
       );
       CREATE TABLE IF NOT EXISTS categories (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL COLLATE NOCASE,
@@ -311,6 +314,11 @@ class NativeStorage implements Storage {
       );
     `);
     // Non-destructive migration for older installed Alpha 26 SQLite databases.
+    const accountColumns=await this.db.query('PRAGMA table_info(accounts)');
+    if(!(accountColumns.values??[]).some((column:{name:string})=>column.name==='currency'))
+      await this.db.execute("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'EUR';");
+    if(!(accountColumns.values??[]).some((column:{name:string})=>column.name==='decimals'))
+      await this.db.execute('ALTER TABLE accounts ADD COLUMN decimals INTEGER NOT NULL DEFAULT 2;');
     const columns=await this.db.query('PRAGMA table_info(bookings)');
     if(!(columns.values??[]).some((column:{name:string})=>column.name==='recurring_rule_id'))
       await this.db.execute('ALTER TABLE bookings ADD COLUMN recurring_rule_id INTEGER;');
@@ -320,7 +328,7 @@ class NativeStorage implements Storage {
     return result.values ?? [];
   }
   async read(): Promise<Snapshot> {
-    const accounts = await this.rows('SELECT id,name,opening_cents AS openingCents FROM accounts ORDER BY name COLLATE NOCASE');
+    const accounts = await this.rows('SELECT id,name,opening_cents AS openingCents,currency,decimals FROM accounts ORDER BY name COLLATE NOCASE');
     const categories = await this.rows('SELECT id,name,kind FROM categories ORDER BY name COLLATE NOCASE');
     const payees = await this.rows('SELECT id,name FROM payees ORDER BY name COLLATE NOCASE');
     const bookings = await this.rows(`SELECT id,type,account_id AS accountId,other_account_id AS otherAccountId,
@@ -337,11 +345,12 @@ class NativeStorage implements Storage {
     const settings=validateSettings(stored.length?JSON.parse(stored[0].value):undefined,accounts);
     return {accounts, categories, payees, bookings, recurringRules, importReports,settings};
   }
-  async addAccount(raw: string, openingCents: number): Promise<void> {
+  async addAccount(raw: string, openingCents: number,currency?:CurrencySpec): Promise<void> {
     const name = assertName(raw, 'Kontoname');
     if (!Number.isSafeInteger(openingCents)) throw new Error('Ungültiger Anfangsbestand.');
-    checkedDuplicate((await this.read()).accounts, name);
-    await this.db.run('INSERT INTO accounts (name,opening_cents) VALUES (?,?)', [name,openingCents]);
+    const accounts=(await this.read()).accounts,spec=currencySpec(currency);
+    checkedDuplicate(accounts,name);checkCurrencySet([...accounts,spec]);
+    await this.db.run('INSERT INTO accounts (name,opening_cents,currency,decimals) VALUES (?,?,?,?)', [name,openingCents,spec.currency,spec.decimals]);
   }
   async updateAccount(id: number, raw: string, openingCents: number): Promise<void> {
     const name=assertName(raw,'Kontoname');
@@ -514,7 +523,7 @@ class NativeStorage implements Storage {
       };
       await put("INSERT INTO app_settings (key,value) VALUES ('preferences',?)",[JSON.stringify(checked.settings)]);
       await flush();
-      for(const a of checked.accounts) await put('INSERT INTO accounts (id,name,opening_cents) VALUES (?,?,?)',[a.id,a.name,a.openingCents]);
+      for(const a of checked.accounts) await put('INSERT INTO accounts (id,name,opening_cents,currency,decimals) VALUES (?,?,?,?,?)',[a.id,a.name,a.openingCents,currencySpec(a).currency,currencySpec(a).decimals]);
       await flush();
       for(const c of checked.categories) await put('INSERT INTO categories (id,name,kind) VALUES (?,?,?)',[c.id,c.name,c.kind]);
       await flush();

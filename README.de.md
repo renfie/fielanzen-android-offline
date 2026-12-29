@@ -8,20 +8,20 @@
 
 <p align="center"><strong>Eigenständige Android-Finanzverwaltung – lokal oder mit dem Finanzdashboard verbunden.</strong></p>
 
-**Aktuelle Version:** [0.2.15](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.15) · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** [0.2.16](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.16) · **Android-Paketkennung:** `de.fielanzen.offline`
 
-**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.15.md)
+**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.16.md)
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Sie verwaltet private Finanzen ohne Server oder nutzt bei Bedarf die Mobile-API des separat entwickelten [Finanzdashboards](https://github.com/renfie/financisto-dashboard). Beide Datenquellen bleiben vollständig getrennt; es gibt keine automatische Synchronisierung oder Zusammenführung.
 
 ## Neuerungen im aktuellen Release
 
-- **Bankbenachrichtigungen:** „Geldausgang“ sowie ausgeschriebenes „Euro“, EUR und € werden erkannt, auch vor Satzzeichen.
-- Unveränderte ältere Standard-Erkennungsbegriffe erhalten die Korrektur beim Laden; eigene Profileinstellungen und Zuordnungen bleiben erhalten.
-- Buchungsvorschläge erklären fehlende oder mehrdeutige Angaben deutlicher. Keine automatische Ableitung von Empfänger oder Kategorie aus reinen Umsatzmeldungen.
-- Die Benachrichtigungserkennung bleibt auf EUR-Konten beschränkt; andere Währungen werden nicht als EUR vorausgefüllt.
+- **Internationale Währungen:** Lokale Konten mit eigener Währung, passenden Nachkommastellen und getrennten Summen. Bestehende EUR-Daten bleiben unverändert.
+- Bankprofile können Währung, zusätzliche Währungsbegriffe und Zahlenformat frei konfigurieren; neue Banken benötigen dafür kein Update.
+- Buchungsvorschläge sind mit passenden Konten im lokalen und im Dashboard-Modus nutzbar. Es gibt keine automatische Umrechnung oder Buchung.
+- Fremdwährungs-Backups nutzen JSON-Schema 5. EUR-Sicherungen bleiben kompatibel.
 
-[Ausführliche Release Notes](docs/releases/v0.2.15.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
+[Ausführliche Release Notes](docs/releases/v0.2.16.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
 
 ## Funktionen
 
@@ -54,13 +54,17 @@ FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript
 ## Bankbenachrichtigungen einrichten
 
 1. **Mehr → Bankbenachrichtigungen → Android-Zugriff öffnen** und den Benachrichtigungszugriff bewusst erlauben.
-2. Vorkonfiguriertes Bankprofil prüfen oder **+ Bank hinzufügen** wählen. Installierte App auswählen oder den exakten Paketnamen eingeben. Transaktionsbegriffe, Einnahmen/Ausgaben, Empfänger-Marker und EUR-Betragsformat anpassen.
+2. Vorkonfiguriertes Bankprofil prüfen oder **+ Bank hinzufügen** wählen. Installierte App auswählen oder den exakten Paketnamen eingeben. Transaktionsbegriffe, Einnahmen/Ausgaben, Empfänger-Marker und Währung (ISO-Code), Nachkommastellen, Währungsbegriffe und Zahlenformat anpassen.
 3. Meldungsformat mit Beispieltext unverbindlich prüfen, Profil speichern und aktivieren.
 4. Unter **Konten & Zuordnungsregeln** pro Profil optional ein eindeutiges Standardkonto und Empfänger-/Kategorieregeln hinterlegen.
 5. Neue Meldungen unter **Buchungen → Buchungsvorschläge** prüfen und bestätigen. Dabei kann die Zuordnung für künftige Meldungen gespeichert werden.
 6. Erledigte Meldungen im Verlauf löschen oder den Android-Zugriff jederzeit widerrufen.
 
-Das comdirect-Profil ist vorläufig. Weitere Banken mit den unterstützten EUR-Formaten lassen sich ohne App-Update einrichten. Andere Währungen oder Meldungsformate außerhalb der Konfigurationsmöglichkeiten können eine Erweiterung erfordern. Es gibt keine vollautomatischen Buchungen, keinen Zugriff auf die Bank-API und keinen historischen Benachrichtigungsscan. Profile und Zuordnungen werden lokal verschlüsselt gespeichert und sind nicht Bestandteil des Finanzbackups.
+Das comdirect-Profil ist vorläufig. Weitere Banken und Währungen mit unterstützten Zahlenformaten lassen sich ohne App-Update einrichten. Pro Bankprofil gilt eine Währung. Beträge müssen mit eindeutigem Währungskennzeichen und passender Präzision vorliegen; unklare Meldungen manuell prüfen. Es gibt keine vollautomatischen Buchungen, keinen Zugriff auf die Bank-API und keinen historischen Benachrichtigungsscan. Profile und Zuordnungen werden lokal verschlüsselt gespeichert und sind nicht Bestandteil des Finanzbackups.
+
+## Währungen im Offline-Modus
+
+Beim Anlegen eines Kontos die Währung auswählen. Die Währung eines bestehenden Kontos bleibt fest. Berichte und Summen werden nach Währung getrennt, Umbuchungen zwischen unterschiedlichen Währungen sind nicht möglich. Der eigenständige Financisto-Export unterstützt mehrere Währungen; der Export mit Originalvorlage bleibt EUR vorbehalten. JSON-Sicherungen mit Fremdwährungen benötigen diese oder eine neuere App-Version.
 
 ## Finanzdashboard verbinden
 

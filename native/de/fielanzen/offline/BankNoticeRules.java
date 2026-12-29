@@ -37,8 +37,12 @@ final class BankNoticeRules {
     static final class Result {
         final String title, text, kind, payee, reason;
         final Long amountMinor;
+        final String currency; final int decimals;
         Result(String title,String text,String kind,String payee,Long amountMinor,String reason) {
-            this.title=title;this.text=text;this.kind=kind;this.payee=payee;this.amountMinor=amountMinor;this.reason=reason;
+            this(title,text,kind,payee,amountMinor,reason,"EUR",2);
+        }
+        Result(String title,String text,String kind,String payee,Long amountMinor,String reason,String currency,int decimals) {
+            this.title=title;this.text=text;this.kind=kind;this.payee=payee;this.amountMinor=amountMinor;this.reason=reason;this.currency=currency;this.decimals=decimals;
         }
     }
     static final class Fixture {
@@ -115,21 +119,53 @@ final class BankNoticeRules {
         }
         return false;
     }
-    private static final String NUMBER_EN="[+\\-−]?(?:\\d{1,3}(?:[, ]\\d{3})+|\\d{1,9})\\.\\d{2}";
-    private static final Pattern AMOUNT_EN=amountPattern(NUMBER_EN);
+    static boolean validCurrency(String currency,int decimals,String tokens){
+        if(!currency.matches("[A-Z]{3}")||decimals<0||decimals>6||tokens.length()>300)return false;
+        String[] parts=tokens.split(",",-1);
+        if(parts.length>16)return false;
+        for(String part:parts){
+            part=part.trim();
+            if(part.isEmpty())continue;
+            if(part.length()>24||!part.matches("[\\p{L}\\p{M}\\p{Sc}. /$]+")||!part.matches(".*[\\p{L}\\p{Sc}].*"))return false;
+        }
+        return true;
+    }
+    static boolean validFormat(String format){return java.util.Arrays.asList("de","en","ch","space","space-dot").contains(format);}
+    private static Pattern configuredAmount(String code,int decimals,String tokens,String format){
+        String groups="de".equals(format)?"[. ]":"en".equals(format)?"[, ]":"ch".equals(format)?"['’]":" ";
+        boolean comma="de".equals(format)||"space".equals(format);
+        String decimal=comma?",":"\\.";
+        String integer="(?:\\d{1,3}(?:"+groups+"\\d{3})+|\\d{1,15})";
+        // Require the configured number of fractional digits, as in legacy EUR profiles.
+        String number="[+\\-−]?"+integer+(decimals==0?"":decimal+"\\d{"+decimals+"}");
+        java.util.List<String> aliases=new java.util.ArrayList<>();
+        aliases.add(code);
+        for(String token:tokens.split(",")){token=token.trim();if(!token.isEmpty())aliases.add(token);}
+        aliases.sort((a,b)->Integer.compare(b.length(),a.length()));
+        String currency="(?:"+String.join("|",aliases.stream().map(Pattern::quote).toArray(String[]::new))+")";
+        return regex("(?<![\\p{L}\\d.,'’])(?:("+number+")\\s*"+currency+"(?![\\p{L}\\d])|"+currency+"\\s*("+number+")(?![\\p{L}\\d]|[.,'’]\\d))");
+    }
     static Result inspectConfigured(String title,String text,String transaction,String incomeWords,String expenseWords,String markers,String format){
+        return inspectConfigured(title,text,transaction,incomeWords,expenseWords,markers,format,"EUR",2,"Euro,Euros,€");
+    }
+    static Result inspectConfigured(String title,String text,String transaction,String incomeWords,String expenseWords,String markers,String format,String currency,int decimals,String tokens){
+        if(!validCurrency(currency,decimals,tokens)||!validFormat(format))throw new IllegalArgumentException();
         title=normalize(title);text=normalize(text);
         if(title.length()>1000||text.length()>2000)return null;
         String combined=title+"\n"+text;
         if(sensitive(combined)||!containsPhrase(combined,transaction))return null;
-        boolean english="en".equals(format);
-        Matcher matcher=(english?AMOUNT_EN:AMOUNT).matcher(combined);
+        Pattern amountPattern=configuredAmount(currency,decimals,tokens,format);
+        Matcher matcher=amountPattern.matcher(combined);
         Long signed=null;boolean ambiguous=false;
         while(matcher.find()){
             String raw=matcher.group(1)!=null?matcher.group(1):matcher.group(2);
+            // Do not accept the tail of a malformed space-grouped amount.
+            if(matcher.group(1)!=null&&Pattern.compile("\\d +$").matcher(combined.substring(0,matcher.start())).find()){
+                ambiguous=true;continue;
+            }
             try{
-                long amount=Long.parseLong(raw.replace("−","-").replace(".","").replace(",","").replace(" ",""));
-                if(amount==0||Math.abs(amount)>100000000000L){ambiguous=true;continue;}
+                long amount=Long.parseLong(raw.replace("−","-").replace(".","").replace(",","").replace(" ","").replace("'","").replace("’",""));
+                if(amount==0||amount>9000000000000000L||amount< -9000000000000000L){ambiguous=true;continue;}
                 if(signed!=null&&signed.longValue()!=amount)ambiguous=true;
                 signed=amount;
             }catch(NumberFormatException e){ambiguous=true;}
@@ -144,11 +180,11 @@ final class BankNoticeRules {
             Matcher match=regex("(?:^|\\s)"+Pattern.quote(marker)+"\\s*[:：]?\\s+([^\\n;]+)$").matcher(text);
             if(match.find()){
                 String candidate=match.group(1).trim().replaceFirst("[.!]$","");
-                if(candidate.length()<=100&&!(english?AMOUNT_EN:AMOUNT).matcher(candidate).find())payee=redact(candidate);
+                if(candidate.length()<=100&&!amountPattern.matcher(candidate).find())payee=redact(candidate);
                 break;
             }
         }
-        return new Result(redact(title),redact(text),kind,payee,ambiguous||signed==null?null:Math.abs(signed),reason);
+        return new Result(redact(title),redact(text),kind,payee,ambiguous||signed==null?null:Math.abs(signed),reason,currency,decimals);
     }
     /** A delivery identity suppresses only an identical OS callback. Different
      * delivery identities with matching contents remain separate diagnostics. */

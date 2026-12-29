@@ -269,5 +269,5 @@ test('stored default bank profiles receive the format fix without changing permi
  assert.match(store,/BankNoticeProfiles.withCurrentDefaults\(parseProfile\(array.getJSONObject\(i\)\)\)/);
  assert.match(native('BankNoticeProfiles'),/LEGACY_EXPENSE.equals\(p.expense\)/);
  assert.match(read('src/bank-notice-ui.ts'),/defaultExpense=.*Geldausgang/);
- assert.match(read('src/bank-notice-suggestions.ts'),/Kein eindeutiger EUR-Betrag erkannt/);
+ assert.match(read('src/bank-notice-suggestions.ts'),/Kein eindeutiger Betrag in der Profilwährung erkannt/);
 });

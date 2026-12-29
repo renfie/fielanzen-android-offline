@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 René Fieler (RenFie)
 // See LICENSE for the complete license text.
+import {currencySpec,formatMoney,localCurrency,type CurrencySpec} from './money.js';
 import {registerPlugin} from '@capacitor/core';
 import {runningNatively} from './file-export.js';
 import {uiEnglish} from './i18n.js';
 import type {BankMappings} from './bank-notice-mapping.js';
 
 export type BankNoticeResult={id?:string;reviewState?:'open'|'simulated'|'dismissed'|'processing'|'booked';reviewedAt?:number;test:boolean;providerId:string;title:string;text:string;kind:'expense'|'income'|'unknown';
-  payee:string;amountMinor:number|null;reason:string;repeatCount:number;possibleDuplicate:boolean;postedAt:number;receivedAt:number};
-export type ProfileConfig={name:string;packageName:string;transaction:string;income:string;expense:string;markers:string;format:'de'|'en'};
+  currency?:string;decimals?:number;payee:string;amountMinor:number|null;reason:string;repeatCount:number;possibleDuplicate:boolean;postedAt:number;receivedAt:number};
+export type ProfileConfig={name:string;packageName:string;transaction:string;income:string;expense:string;markers:string;currency:string;decimals:number;currencyTokens:string;format:'de'|'en'|'ch'|'space'|'space-dot'};
 export type Profile=ProfileConfig&{id:string;enabled:boolean;formatVerified:boolean};
 export type BankNoticeStatus={accessGranted:boolean;connected:boolean;profiles:Profile[];rows:BankNoticeResult[];ignored:number;failures:number;storageError:boolean};
 interface NativeBankNotice {
@@ -17,7 +18,7 @@ interface NativeBankNotice {
   listApps():Promise<{apps:{name:string;packageName:string}[]}>;
   saveProfile(options:{json:string}):Promise<BankNoticeStatus>;
   removeProfile(options:{id:string}):Promise<BankNoticeStatus>;
-  previewProfile(options:{json:string;title:string;text:string}):Promise<{matched:boolean;result?:Pick<BankNoticeResult,'kind'|'amountMinor'|'payee'|'reason'>}>;
+  previewProfile(options:{json:string;title:string;text:string}):Promise<{matched:boolean;result?:Pick<BankNoticeResult,'kind'|'amountMinor'|'payee'|'reason'|'currency'|'decimals'>}>;
   setProfileEnabled(options:{id:string;enabled:boolean}):Promise<BankNoticeStatus>;
   clear():Promise<BankNoticeStatus>;
   getMappings(options:{scope:string}):Promise<BankMappings>;
@@ -34,9 +35,9 @@ const t=(de:string,en:string)=>uiEnglish()?en:de;
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const defaultIncome='Geldeingang,Gutschrift,Zahlungseingang,gutgeschrieben';
 const defaultExpense='Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt,Geldausgang';
-export const defaultProfile=():ProfileConfig=>({name:'',packageName:'',transaction:[defaultIncome,defaultExpense,'Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung'].join(','),income:defaultIncome,expense:defaultExpense,markers:'bei,von,an',format:'de'});
+export const defaultProfile=():ProfileConfig=>({name:'',packageName:'',transaction:[defaultIncome,defaultExpense,'Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung'].join(','),income:defaultIncome,expense:defaultExpense,markers:'bei,von,an',format:'de',currency:'EUR',decimals:2,currencyTokens:'Euro,Euros,€'});
 let expanded=false;
-const amount=(n:number|null)=>typeof n==='number'&&Number.isSafeInteger(n)?new Intl.NumberFormat(uiEnglish()?'en-GB':'de-DE',{style:'currency',currency:'EUR'}).format(n/100):t('Nicht eindeutig','Not unambiguous');
+const amount=(n:number|null,spec:CurrencySpec)=>typeof n==='number'&&Number.isSafeInteger(n)?formatMoney(n,spec,uiEnglish()?'en-GB':'de-DE'):t('Nicht eindeutig','Not unambiguous');
 const direction=(kind:string)=>kind==='expense'?t('Ausgabe','Expense'):kind==='income'?t('Einnahme','Income'):t('Unklar','Unclear');
 export function bankNoticeSettingsHtml():string{
   if(!bankNoticeAvailable())return '';
@@ -58,13 +59,16 @@ export function bankNoticeSettingsHtml():string{
 }
 function profileDialog(previous:Profile|undefined,onSaved:(status:BankNoticeStatus)=>void,active:()=>boolean):void{
   if(!active()||document.querySelector('#bank-profile-editor[open]'))return;
-  const start=previous??defaultProfile(),dlg=document.createElement('dialog');dlg.id='bank-profile-editor';
+  const start={...defaultProfile(),...previous},dlg=document.createElement('dialog');dlg.id='bank-profile-editor';
   dlg.innerHTML=`<div class="modal-head"><h2>${previous?t('Bankprofil bearbeiten','Edit bank profile'):t('Bank hinzufügen','Add bank')}</h2><button class="btn text close-modal" type="button">✕</button></div>
     <form class="modal-body" novalidate>
     ${previous?'':`<label class="field">${t('Installierte App','Installed app')}<select id="bank-app-list"><option value="">${t('App wählen oder Paketnamen eingeben','Choose app or enter package name')}</option></select></label>`}
     <label class="field">${t('Bankname','Bank name')}<input id="bank-profile-name" maxlength="80" value="${esc(start.name)}"></label>
     <label class="field">${t('Android-Paketname','Android package name')}<input id="bank-profile-package" maxlength="200" value="${esc(start.packageName)}" ${previous?'readonly':''} placeholder="de.beispiel.bank"></label>
-    <label class="field">${t('Betragsformat (EUR)','Amount format (EUR)')}<select id="bank-profile-format"><option value="de" ${start.format==='de'?'selected':''}>1.234,56 €</option><option value="en" ${start.format==='en'?'selected':''}>EUR 1,234.56</option></select></label>
+    <label class="field">${t('Währung (ISO-Code)','Currency (ISO code)')}<input id="bank-profile-currency" maxlength="3" value="${esc(start.currency)}" autocapitalize="characters" placeholder="EUR, USD, GBP"></label>
+    <label class="field">${t('Nachkommastellen','Decimal places')}<input id="bank-profile-decimals" type="number" min="0" max="6" step="1" value="${esc(start.decimals)}"></label>
+    <label class="field">${t('Weitere Währungsbegriffe und Symbole','Additional currency words and symbols')}<input id="bank-profile-tokens" maxlength="300" value="${esc(start.currencyTokens)}" placeholder="Euro, €"><span class="field-help">${t('ISO-Code wird immer erkannt. Nur eindeutige Begriffe dieser Währung eintragen. Kommagetrennt.','The ISO code is always recognized. Enter only unambiguous aliases for this currency, separated by commas.')}</span></label>
+    <label class="field">${t('Zahlenformat der Bankmeldung','Notification number format')}<select id="bank-profile-format">${[['de','1.234,56'],['en','1,234.56'],['ch','1’234.56'],['space','1 234,56'],['space-dot','1 234.56']].map(([value,label])=>`<option value="${value}" ${start.format===value?'selected':''}>${label}</option>`).join('')}</select></label>
     <p class="muted small">${t('Begriffe durch Komma trennen. Die Eingaben sind Text, keine regulären Ausdrücke.','Separate phrases with commas. Inputs are literal text, not regular expressions.')}</p>
     <label class="field">${t('Transaktionsbegriffe','Transaction phrases')}<textarea id="bank-profile-transaction" maxlength="1200">${esc(start.transaction)}</textarea></label>
     <label class="field">${t('Einnahmen erkennen an','Income phrases')}<textarea id="bank-profile-income" maxlength="1200">${esc(start.income)}</textarea></label>
@@ -80,10 +84,11 @@ function profileDialog(previous:Profile|undefined,onSaved:(status:BankNoticeStat
     <div id="bank-profile-error" role="alert"></div><div class="modal-actions"><button type="button" class="btn secondary close-modal">${t('Abbrechen','Cancel')}</button><button type="submit" class="btn primary">${t('Profil speichern','Save profile')}</button></div></form>`;
   document.body.appendChild(dlg);let busy=false;
   const field=(id:string)=>dlg.querySelector<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>('#'+id)!;
-  const read=():ProfileConfig=>({name:field('bank-profile-name').value.trim(),packageName:field('bank-profile-package').value.trim(),format:field('bank-profile-format').value as 'de'|'en',transaction:field('bank-profile-transaction').value.trim(),income:field('bank-profile-income').value.trim(),expense:field('bank-profile-expense').value.trim(),markers:field('bank-profile-markers').value.trim()});
+  const read=():ProfileConfig=>({name:field('bank-profile-name').value.trim(),packageName:field('bank-profile-package').value.trim(),format:field('bank-profile-format').value as ProfileConfig['format'],currency:field('bank-profile-currency').value.trim().toUpperCase(),decimals:field('bank-profile-decimals').value===''?-1:Number(field('bank-profile-decimals').value),currencyTokens:field('bank-profile-tokens').value.trim(),transaction:field('bank-profile-transaction').value.trim(),income:field('bank-profile-income').value.trim(),expense:field('bank-profile-expense').value.trim(),markers:field('bank-profile-markers').value.trim()});
   const err=dlg.querySelector<HTMLElement>('#bank-profile-error')!,submit=dlg.querySelector<HTMLButtonElement>('button[type=submit]')!;
   const fail=(msg:string)=>{err.className='error';err.textContent=msg;err.scrollIntoView({block:'nearest'});};
-  const valid=(p:ProfileConfig)=>p.name&&p.packageName!=='de.fielanzen.offline'&&/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(p.packageName)&&p.transaction&&(p.income||p.expense);
+  field('bank-profile-currency').addEventListener('change',()=>{const code=field('bank-profile-currency').value.trim().toUpperCase();field('bank-profile-currency').value=code;try{field('bank-profile-decimals').value=String(localCurrency(code).decimals);}catch{}field('bank-profile-tokens').value=code==='EUR'?'Euro,Euros,€':'';});
+  const valid=(p:ProfileConfig)=>/^[A-Z]{3}$/.test(p.currency)&&Number.isInteger(p.decimals)&&p.decimals>=0&&p.decimals<=6&&p.name&&p.packageName!=='de.fielanzen.offline'&&/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(p.packageName)&&p.transaction&&(p.income||p.expense);
   dlg.querySelectorAll('.close-modal').forEach(b=>b.addEventListener('click',()=>{if(!busy)dlg.close();}));dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});dlg.addEventListener('close',()=>dlg.remove());
   if(!previous){
     void plugin.listApps().then(({apps})=>{
@@ -95,7 +100,7 @@ function profileDialog(previous:Profile|undefined,onSaved:(status:BankNoticeStat
   dlg.querySelector('#bank-profile-check')!.addEventListener('click',async()=>{
     const p=read(),result=dlg.querySelector<HTMLElement>('#bank-profile-result')!;
     if(!valid(p)){result.textContent=t('Zuerst Bankprofil vollständig ausfüllen.','Complete the bank profile first.');return;}
-    try{const response=await plugin.previewProfile({json:JSON.stringify(p),title:field('bank-profile-example-title').value,text:field('bank-profile-example-text').value});result.textContent=response.matched&&response.result?`${direction(response.result.kind)} · ${amount(response.result.amountMinor)} · ${response.result.payee||t('Empfänger unklar','Payee unclear')}`:t('Keine passende Transaktion erkannt.','No matching transaction recognized.');}
+    try{const response=await plugin.previewProfile({json:JSON.stringify(p),title:field('bank-profile-example-title').value,text:field('bank-profile-example-text').value});result.textContent=response.matched&&response.result?`${direction(response.result.kind)} · ${amount(response.result.amountMinor,currencySpec(response.result))} · ${response.result.payee||t('Empfänger unklar','Payee unclear')}`:t('Keine passende Transaktion erkannt.','No matching transaction recognized.');}
     catch{result.textContent=t('Format konnte nicht geprüft werden.','Unable to check format.');}
   });
   dlg.querySelector('form')!.addEventListener('submit',async e=>{
@@ -113,10 +118,10 @@ export function mountBankNoticeSettings(root:HTMLDetailsElement,active:()=>boole
   const display=(status:BankNoticeStatus)=>{
     if(!good())return;current=status;
     statusEl.textContent=(status.accessGranted?t('Android-Zugriff erteilt','Android access granted'):t('Android-Zugriff fehlt','Android access missing'))+' · '+(status.connected?t('Dienst verbunden','Listener connected'):t('Dienst nicht verbunden','Listener disconnected'));
-    profiles.innerHTML=status.profiles.map(p=>`<div class="bank-mapping-rule"><label class="bank-diagnosis-profile"><input type="checkbox" data-bank-profile="${esc(p.id)}" ${p.enabled?'checked':''}><span><strong>${esc(p.name)}</strong><small>${esc(p.packageName)} · ${p.enabled?t('Aktiv','Enabled'):t('Deaktiviert','Disabled')}</small></span></label>
+    profiles.innerHTML=status.profiles.map(p=>`<div class="bank-mapping-rule"><label class="bank-diagnosis-profile"><input type="checkbox" data-bank-profile="${esc(p.id)}" ${p.enabled?'checked':''}><span><strong>${esc(p.name)}</strong><small>${esc(p.packageName)} · ${esc(currencySpec(p).currency)} · ${p.enabled?t('Aktiv','Enabled'):t('Deaktiviert','Disabled')}</small></span></label>
       <div class="btn-row"><button type="button" class="btn secondary" data-bank-command="edit" data-id="${esc(p.id)}">${t('Format bearbeiten','Edit format')}</button><button type="button" class="btn danger" data-bank-command="remove" data-id="${esc(p.id)}">${t('Entfernen','Remove')}</button></div></div>`).join('');
     root.querySelector('#bank-history-count')!.textContent='('+status.rows.length+')';
-    rows.innerHTML=(status.storageError?`<p class="error">${t('Meldungsspeicher nicht lesbar.','Notification storage unreadable.')}</p>`:'')+status.rows.filter(r=>!r.test).map(r=>`<div class="bank-mapping-rule"><strong>${esc(r.payee||direction(r.kind))} · ${esc(amount(r.amountMinor))}</strong><small>${esc(new Date(r.postedAt).toLocaleString())} · ${r.reviewState==='booked'?t('Gebucht','Booked'):r.reviewState==='processing'?t('Schreibvorgang ungeklärt','Write unresolved'):r.reviewState==='dismissed'?t('Verworfen','Dismissed'):r.reviewState==='simulated'?t('Frühere Simulation – nicht gebucht','Earlier simulation – not booked'):t('Offen','Open')}</small><details><summary>${t('Meldungstext (bereinigt)','Redacted message')}</summary><p>${esc(r.title)} · ${esc(r.text)}</p></details></div>`).join('');
+    rows.innerHTML=(status.storageError?`<p class="error">${t('Meldungsspeicher nicht lesbar.','Notification storage unreadable.')}</p>`:'')+status.rows.filter(r=>!r.test).map(r=>`<div class="bank-mapping-rule"><strong>${esc(r.payee||direction(r.kind))} · ${esc(amount(r.amountMinor,currencySpec(r)))}</strong><small>${esc(new Date(r.postedAt).toLocaleString())} · ${r.reviewState==='booked'?t('Gebucht','Booked'):r.reviewState==='processing'?t('Schreibvorgang ungeklärt','Write unresolved'):r.reviewState==='dismissed'?t('Verworfen','Dismissed'):r.reviewState==='simulated'?t('Frühere Simulation – nicht gebucht','Earlier simulation – not booked'):t('Offen','Open')}</small><details><summary>${t('Meldungstext (bereinigt)','Redacted message')}</summary><p>${esc(r.title)} · ${esc(r.text)}</p></details></div>`).join('');
     root.querySelector('#bank-mapping-panel')?.dispatchEvent(new Event('bank-profiles-changed'));
   };
   const refresh=async()=>{if(!good()||busy)return;try{display(await plugin.getStatus());}catch{statusEl.textContent=t('Status nicht verfügbar.','Status unavailable.');}};

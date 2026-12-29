@@ -80,6 +80,24 @@ public final class BankNoticeRulesTest {
         }
         check(comdirect.inspect("Geldausgang","12,34 Euro und 23,45 EUR.").amountMinor==null,"Ambiguous amounts");
         check(comdirect.inspect("TAN",euroBody)==null,"Security messages still ignored");
+        for(String[] fixture:new String[][]{
+            {"USD","2","US Dollar,$","en","Debit USD 1,234.56","123456"},
+            {"USD","2","US Dollar,$","en","Debit $12.34","1234"},
+            {"PHP","2","₱,Peso","en","Debit ₱12.34","1234"},
+            {"CHF","2","Fr.","ch","Debit CHF 1’234.56","123456"},
+            {"JPY","0","¥","en","Debit 1,234 JPY","1234"},
+            {"KWD","3","","en","Debit KWD 12.345","12345"},
+            {"PLN","2","zł","space","Debit 1 234,56 zł","123456"},
+            {"CAD","2","CA$","space-dot","Debit 1 234.56 CA$","123456"}
+        }){
+            BankNoticeRules.Result r=BankNoticeRules.inspectConfigured("Debit",fixture[4],"Debit","Credit","Debit","at",fixture[3],fixture[0],Integer.parseInt(fixture[1]),fixture[2]);
+            check(r!=null&&r.amountMinor!=null&&r.amountMinor==Long.parseLong(fixture[5])&&r.currency.equals(fixture[0])&&r.decimals==Integer.parseInt(fixture[1]),"International amount: "+fixture[4]);
+        }
+        for(String body:new String[]{"Debit AUD 12.34","Debit USD 12.345","Debit 12 34.56 USD","Debit 12.34 USDollars","Debit USD 12.34 and USD 23.45"}){
+            BankNoticeRules.Result r=BankNoticeRules.inspectConfigured("Debit",body,"Debit","Credit","Debit","at","en","USD",2,"$");
+            check(r!=null&&r.amountMinor==null,"Foreign/malformed/ambiguous: "+body);
+        }
+        check(!BankNoticeRules.validCurrency("USD",2,".*"),"No user regex");
         String oldExpense="Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt";
         String oldTransaction=comdirect.income+","+oldExpense+",Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung";
         BankNoticeProfiles.Profile saved=new BankNoticeProfiles.Profile(comdirect.id,"Mein Konto",comdirect.packageName,oldTransaction,comdirect.income,oldExpense,"bei,von","de");

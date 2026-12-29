@@ -2,6 +2,13 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.16 (29.12.2026) – Internationale Währungen
+
+- Lokale Konten mit fester Währung und passenden Nachkommastellen; getrennte Summen, Berichte, Buchungen und CSV-Exporte. Keine Wechselkursumrechnung.
+- Konfigurierbare Bankprofil-Währungen, Währungsbegriffe und Zahlenformate. Vorschläge nutzen ausschließlich passende Konten in beiden Betriebsarten.
+- Bestandsschutz für EUR-Daten; Fremdwährungs-JSON-Sicherungen verwenden Schema 5. Financisto-Standalone unterstützt mehrere Währungen; Originalvorlagen bleiben EUR vorbehalten.
+- Keine Änderung am Finanzdashboard. VersionCode 21600; [Release Notes](docs/releases/v0.2.16.md).
+
 ## 0.2.15 (29.12.2026) – Korrektur Bankbenachrichtigungen
 - Beträge mit ausgeschriebenem „Euro“, EUR oder € auch vor Satzzeichen erkennen; „Geldausgang“ als Ausgabe.
 - Unveränderte ältere Standardbegriffe beim Laden aktualisieren; eigene Erkennungsbegriffe, gespeicherte Zuordnungen und Aktivierung bleiben erhalten.

@@ -4,6 +4,7 @@
 // This program is free software under the GNU GPL v2.
 // See LICENSE for the complete license text.
 
+import {currencySpec} from './money.js';
 import type {Snapshot} from './types.js';
 import type {MonthlyReport,MonthRow,MonthCategory,HistoryHighlight} from './monthly-api.js';
 import {monthIndex,monthFromIndex} from './monthly-api.js';
@@ -25,7 +26,9 @@ export function localHistoryReport(snapshot:Snapshot,filter:HistoryFilter,asOf:s
     categories:{income:[],expense:[]}
   }));
   const byMonth=new Map(months.map(m=>[m.month,m]));
-  const accountIds=new Set(snapshot.accounts.map(a=>a.id));
+  const selected=snapshot.accounts.filter(a=>currencySpec(a).currency===filter.currency);
+  const accountIds=new Set(selected.map(a=>a.id));
+  const spec=selected.length?currencySpec(selected[0]):{currency:filter.currency,decimals:2};
   const categoryNames=new Map(snapshot.categories.map(c=>[c.id,c.name]));
   const payeeNames=new Map(snapshot.payees.map(p=>[p.id,p.name]));
   const groups=new Map<string,MonthCategory>();
@@ -60,7 +63,7 @@ export function localHistoryReport(snapshot:Snapshot,filter:HistoryFilter,asOf:s
     if(kind==='expense'&&(!largestExpense||record.amountMinor>largestExpense.amountMinor))largestExpense=record;
   }
   for(const row of months)row.balanceMinor=row.incomeMinor-row.expenseMinor;
-  return {currency:'EUR',decimals:2,from,to,complete:true,months,
+  return {...spec,from,to,complete:true,months,
     highlights:{largestIncome,largestExpense}};
 }
 type CategoryTotal={id:number;name:string;amount:number;count:number};
@@ -117,7 +120,7 @@ export function renderHistory(args:{
   const {prefix,filter,accounts,categories,report}=args;
   const options=(value:string,label:string,chosen:string)=>'<option value="'+esc(value)+'" '+(chosen===value?'selected':'')+'>'+esc(label)+'</option>';
   const currencies=[...new Set(accounts.map(a=>a.currency))].sort();
-  const currency=currencies.includes(filter.currency)?filter.currency:'EUR';
+  const currency=currencies.includes(filter.currency)?filter.currency:(currencies[0]??'EUR');
   const bounds=historyBounds(filter);
   const filters='<section class="card history-filters"><details id="'+prefix+'-filters" '+(args.filtersOpen?'open':'')+
     '><summary><strong>Filter und Zeitraum</strong><small>'+esc(monthLabel(bounds.from))+' – '+esc(monthLabel(bounds.to))+

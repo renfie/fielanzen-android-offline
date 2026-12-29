@@ -87,15 +87,20 @@ final class BankNoticeStore {
         return value;
     }
     static BankNoticeProfiles.Profile parseProfile(JSONObject obj)throws Exception{
-        String pkg=profileText(obj,"packageName",200,true),format=profileText(obj,"format",2,true);
-        if(!"de".equals(format)&&!"en".equals(format))throw new IllegalArgumentException();
+        String pkg=profileText(obj,"packageName",200,true),format=profileText(obj,"format",9,true);
+        if(!BankNoticeRules.validFormat(format))throw new IllegalArgumentException();
+        boolean legacy=!obj.has("currency")&&!obj.has("decimals")&&!obj.has("currencyTokens");
+        String currency=legacy?"EUR":profileText(obj,"currency",3,true);
+        int decimals=legacy?2:obj.getInt("decimals");
+        String currencyTokens=legacy?"Euro,Euros,€":profileText(obj,"currencyTokens",300,false);
+        if(!BankNoticeRules.validCurrency(currency,decimals,currencyTokens))throw new IllegalArgumentException();
         return new BankNoticeProfiles.Profile(BankNoticeProfiles.idFor(pkg),profileText(obj,"name",80,true),pkg,
-            profileText(obj,"transaction",1200,true),profileText(obj,"income",1200,false),profileText(obj,"expense",1200,false),profileText(obj,"markers",300,false),format);
+            profileText(obj,"transaction",1200,true),profileText(obj,"income",1200,false),profileText(obj,"expense",1200,false),profileText(obj,"markers",300,false),format,currency,decimals,currencyTokens);
     }
     static JSONObject profileJson(BankNoticeProfiles.Profile p)throws Exception{
         return new JSONObject().put("id",p.id).put("name",p.name).put("packageName",p.packageName)
             .put("transaction",p.transaction).put("income",p.income).put("expense",p.expense).put("markers",p.markers)
-            .put("format",p.format).put("formatVerified",false);
+            .put("currency",p.currency).put("decimals",p.decimals).put("currencyTokens",p.currencyTokens).put("format",p.format).put("formatVerified",false);
     }
     static synchronized java.util.List<BankNoticeProfiles.Profile> profiles(Context context)throws Exception{
         String raw=prefs(context).getString(PROFILES,null);
@@ -245,7 +250,7 @@ final class BankNoticeStore {
         JSONObject row=new JSONObject();
         row.put("title",result.title);row.put("text",result.text);row.put("kind",result.kind);
         row.put("payee",result.payee);row.put("amountMinor",result.amountMinor==null?JSONObject.NULL:result.amountMinor);
-        row.put("reason",result.reason);
+        row.put("reason",result.reason);row.put("currency",result.currency);row.put("decimals",result.decimals);
         return row;
     }
     static synchronized void add(Context context,boolean test,String providerId,String source,String key,long posted,

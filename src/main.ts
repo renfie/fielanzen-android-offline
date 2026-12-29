@@ -18,8 +18,9 @@ import {fromLegacyConversion,inventoryReport,prependReport,toPayeeCsv} from './i
 import type {RecurringInput,RecurringRule,Frequency} from './recurring.js';
 import {checkRecurring} from './recurring.js';
 import type {Booking, BookingInput, BookingType, CategoryKind, Snapshot,ImportReport,ImportGap} from './types.js';
-import {accountBalance, checkBooking, defaultAutoBackup, emptySnapshot, formatEuro, parseEuro, parseSignedEuro} from './types.js';
-import {bookingTotals,calculateBalances,exportBookingsCsv,inspectSnapshot,inventoryAsText,monthOffset,monthlyTrend} from './analysis.js';
+import {accountBalance, checkBooking, defaultAutoBackup, emptySnapshot, formatEuro} from './types.js';
+import {currencySpec,localCurrency,sameCurrency,minorInput,parseMinor,formatMoney,currencyOptions} from './money.js';
+import {currencyBalances,currencyBookingTotals,bookingTotals,calculateBalances,exportBookingsCsv,inspectSnapshot,inventoryAsText,monthOffset,monthlyTrend} from './analysis.js';
 import {filterManagedCategories,categoryPathOptions} from './category-ui.js';
 import {attachDialogSuggestions,latestSuggestionUsage,suggestionMenuHtml,exactSuggestion,type SuggestionOption} from './suggestion-ui.js';
 import {planAccountReconciliation} from './reconcile.js';
@@ -56,7 +57,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.15';
+export const APP_VERSION='0.2.16';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -334,7 +335,12 @@ const txt = (id: string): string => (document.getElementById(id) as HTMLInputEle
 const option = (id: number, name: string, selected?: number | null) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${esc(name)}</option>`;
 const friendlyDate = (iso: string): string => new Date(`${iso}T12:00:00`).toLocaleDateString(uiEnglish()?'en-GB':'de-DE');
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-const moneyInput = (cents: number): string => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents)/100)},${String(Math.abs(cents)%100).padStart(2, '0')}`;
+const localSpec=(id:number)=>currencySpec(state.accounts.find(a=>a.id===id));
+const localMoney=(minor:number,id:number)=>formatMoney(minor,localSpec(id),uiEnglish()?'en-GB':'de-DE');
+const moneyInput=(minor:number,id?:number)=>minorInput(minor,id===undefined?undefined:localSpec(id));
+const localDefaultCurrency=()=>localSpec(defaultAccountId()).currency;
+const validLocalCurrency=(code:string)=>state.accounts.some(a=>currencySpec(a).currency===code);
+const localMoneyFormat=(minor:number,code:string)=>formatMoney(minor,currencySpec(state.accounts.find(a=>currencySpec(a).currency===code)),uiEnglish()?'en-GB':'de-DE');
 const defaultAccountId=():number=>state.accounts.find(a=>a.id===state.settings.defaultAccountId)?.id ?? state.accounts[0]?.id ?? 0;
 const getAccount = (id: number) => state.accounts.find(a => a.id === id)?.name ?? 'Unbekanntes Konto';
 const getCategory = (id: number | null) => state.categories.find(c => c.id === id)?.name ?? 'Umbuchung';
@@ -343,7 +349,15 @@ const kindName = (v: BookingType) => ({income:'Einnahme',expense:'Ausgabe',trans
 
 function sortBookings(a: Booking, b: Booking): number {return b.date.localeCompare(a.date) || b.id - a.id;}
 function allBookingsSorted(): Booking[] { return [...state.bookings].sort(sortBookings); }
-function sortedLocalBookings():Booking[]{return sortTransactionRows(state.bookings,readBookingList().sort,b=>b.amountCents);}
+function sortedLocalBookings():Booking[]{
+  const sort=readBookingList().sort, rows=sortTransactionRows(state.bookings,sort,b=>b.amountCents);
+  // Amount ordering compares values only within the same currency.
+  if(sort==='amount-asc'||sort==='amount-desc'){
+    const codes=new Map(state.accounts.map(a=>[a.id,currencySpec(a).currency]));
+    rows.sort((a,b)=>(codes.get(a.accountId)??'').localeCompare(codes.get(b.accountId)??''));
+  }
+  return rows;
+}
 function localSearchMatches(rows:Booking[],queryText:string):Booking[]{
   const query=queryText.trim().toLocaleLowerCase('de');
   if(!query)return rows;
@@ -351,7 +365,7 @@ function localSearchMatches(rows:Booking[],queryText:string):Booking[]{
   const categories=new Map(state.categories.map(c=>[c.id,c.name]));
   const payees=new Map(state.payees.map(p=>[p.id,p.name]));
   return rows.filter(b => [b.payeeId===null?'':payees.get(b.payeeId)??'',b.categoryId===null?'':categories.get(b.categoryId)??'',accounts.get(b.accountId)??'',
-    b.otherAccountId ? accounts.get(b.otherAccountId)??'' : '',b.note,b.date,friendlyDate(b.date),kindName(b.type),moneyInput(b.amountCents),formatEuro(b.amountCents)]
+    b.otherAccountId ? accounts.get(b.otherAccountId)??'' : '',b.note,b.date,friendlyDate(b.date),kindName(b.type),moneyInput(b.amountCents,b.accountId),localMoney(b.amountCents,b.accountId)]
     .some(value => value.toLocaleLowerCase('de').includes(query)));
 }
 function filteredBookings(): Booking[] {
@@ -375,7 +389,7 @@ function filteredBookings(): Booking[] {
 }
 function accountCards(): string {
   const balances=calculateBalances(state);
-  return state.accounts.length ? `<div class="accounts">${state.accounts.map(a => `<div class="account"><div class="account-name">${esc(a.name)}</div><div class="account-value ${(balances.get(a.id)??0)<0?'expense':''}">${formatEuro(balances.get(a.id)??0)}</div></div>`).join('')}</div>`
+  return state.accounts.length ? `<div class="accounts">${state.accounts.map(a => `<div class="account"><div class="account-name">${esc(a.name)}</div><div class="account-value ${(balances.get(a.id)??0)<0?'expense':''}">${localMoney(balances.get(a.id)??0,a.id)}</div></div>`).join('')}</div>`
     : `<div class="empty">Noch kein Konto vorhanden.<br><button class="btn primary" data-action="add-account" style="margin-top:12px">Erstes Konto anlegen</button></div>`;
 }
 function bookingListItem(b: Booking): string {
@@ -387,7 +401,7 @@ function bookingListItem(b: Booking): string {
     note:b.note,
     dateLabel:friendlyDate(b.date),
     categoryLabel:b.type === 'transfer' ? 'Umbuchung' : getCategory(b.categoryId),
-    kind:b.type, kindLabel:kindName(b.type), amountLabel:prefix+formatEuro(b.amountCents),
+    kind:b.type, kindLabel:kindName(b.type), amountLabel:prefix+localMoney(b.amountCents,b.accountId),
     recurring:Boolean(b.recurringRuleId), zeroBooking:b.amountCents===0,
     details:[
       {label:'Art',value:kindName(b.type)+(b.amountCents===0?' · Nullbuchung (keine Saldoänderung)':'')},
@@ -422,19 +436,21 @@ function updateHomeResults():void{
   if(count)count.textContent=`${matches.length} Treffer`;
 }
 function homeHtml(): string {
-  const overall = [...calculateBalances(state,today()).values()].reduce((v,cents)=>v+cents,0);
+  const totals=currencyBalances(state,today());
+  const overall=totals.length?totals.map(v=>formatMoney(v.minor,v)).join(' · '):formatEuro(0);
+  const separated=totals.length>1;
   const comparison=renderHomeComparison({
     prefix:'local-home',filter:homeCompare,
-    accounts:state.accounts.map(a=>({id:a.id,name:a.name,currency:'EUR',decimals:2})),
+    accounts:state.accounts.map(a=>({id:a.id,name:a.name,...currencySpec(a)})),
     categories:state.categories.map(c=>({id:c.id,name:c.name})),
     bookings:state.bookings.map(b=>({date:b.date,kind:b.type,accountId:b.accountId,
       categoryId:b.categoryId??0,amountMinor:b.amountCents})),
-    complete:true,defaultCurrency:'EUR',filtersOpen:homeFiltersOpen
+    complete:true,defaultCurrency:localDefaultCurrency(),filtersOpen:homeFiltersOpen
   });
   return `<section class="intro"><div><div class="eyebrow">Deine Finanzen im Blick</div><h1>Übersicht</h1><div class="muted small">Alle Daten lokal auf diesem Gerät</div></div><button class="btn primary" data-action="add-booking" ${!state.accounts.length?'disabled':''}>+ Buchung</button></section>
-    <section class="card"><div class="section-title"><h2>Gesamtvermögen</h2><span class="muted">Alle Konten</span></div><div class="balance-total ${overall<0?'expense':''}">${formatEuro(overall)}</div></section>
+    <section class="card"><div class="section-title"><h2>Gesamtvermögen</h2><span class="muted">${separated?'Nach Währung':'Alle Konten'}</span></div>${totals.length?totals.map(v=>`<div class="balance-total ${v.minor<0?'expense':''}">${esc(formatMoney(v.minor,v))}</div>`).join(''):`<div class="balance-total">${formatEuro(0)}</div>`}</section>
     <details class="card account-disclosure" id="home-account-balances" ${homeBalancesOpen?'open':''}>
-      <summary class="disclosure-toggle"><span><strong>Kontostände</strong><small>${state.accounts.length} Konten · Gesamt ${formatEuro(overall)}</small></span><span class="disclosure-chevron" aria-hidden="true">⌄</span></summary>
+      <summary class="disclosure-toggle"><span><strong>Kontostände</strong><small>${state.accounts.length} Konten · ${esc(overall)}</small></span><span class="disclosure-chevron" aria-hidden="true">⌄</span></summary>
       <div class="disclosure-body"><div class="btn-row disclosure-tools"><button class="btn text" data-action="add-account">+ Konto</button><button class="btn secondary" data-action="reconcile-account">Kontostand abgleichen</button></div>${accountCards()}</div>
     </details>
     ${comparison}
@@ -477,19 +493,22 @@ function bookingsViewHtml(): string {
     <div class="server-list-toolbar"><label class="field">Sortieren<select id="local-list-sort">
       <option value="newest" ${readBookingList().sort==='newest'?'selected':''}>Datum: neueste zuerst</option>
       <option value="oldest" ${readBookingList().sort==='oldest'?'selected':''}>Datum: älteste zuerst</option>
-      <option value="amount-desc" ${readBookingList().sort==='amount-desc'?'selected':''}>Betrag: höchste zuerst</option>
-      <option value="amount-asc" ${readBookingList().sort==='amount-asc'?'selected':''}>Betrag: niedrigste zuerst</option>
+      <option value="amount-desc" ${readBookingList().sort==='amount-desc'?'selected':''}>Betrag: höchste zuerst (je Währung)</option>
+      <option value="amount-asc" ${readBookingList().sort==='amount-asc'?'selected':''}>Betrag: niedrigste zuerst (je Währung)</option>
       </select></label><span class="muted small">${readBookingList().pageSize} Buchungen je Anzeige</span></div>
     <div class="btn-row no-print"><button class="btn primary" id="export-bookings-csv" data-action="export-bookings-csv" ${!matches.length?'disabled':''}>Gefilterte Buchungen als CSV</button></div>
     <div id="bookings-summary">${bookingsSummaryHtml(matches)}</div>
     <div id="booking-results">${bookingsHtml()}</div></section>`;
 }
 function bookingsSummaryHtml(matches:readonly Booking[]):string {
-  const t=bookingTotals(matches);
-  return `<div class="mini-summary"><span><small>Einnahmen</small><strong class="income">+${formatEuro(t.incomeCents)}</strong></span>
-    <span><small>Ausgaben</small><strong class="expense">−${formatEuro(t.expenseCents)}</strong></span>
-    <span><small>Saldo</small><strong>${formatEuro(t.incomeCents-t.expenseCents)}</strong></span>
-    <span class="mini-transfer">${formatEuro(t.transferCents)} Umbuchungen (separat)</span></div>`;
+  const groups=currencyBookingTotals(matches,state);
+  return groups.map(group=>{
+    const t=group.totals,money=(n:number)=>formatMoney(n,group);
+    return `<div class="mini-summary"><span><small>Einnahmen · ${esc(group.currency)}</small><strong class="income">+${money(t.incomeCents)}</strong></span>
+      <span><small>Ausgaben</small><strong class="expense">−${money(t.expenseCents)}</strong></span>
+      <span><small>Saldo</small><strong>${money(t.incomeCents-t.expenseCents)}</strong></span>
+      <span class="mini-transfer">${money(t.transferCents)} Umbuchungen (separat)</span></div>`;
+  }).join('');
 }
 function updateBookingResults(): void {
   const root = document.querySelector('#booking-results');
@@ -508,7 +527,8 @@ function monthName(ym:string):string{
   return new Date(`${ym}-15T12:00:00`).toLocaleDateString(uiEnglish()?'en-GB':'de-DE',{month:'long',year:'numeric'});
 }
 function reportMonthHtml(ym:string):string {
-  const all=state.bookings.filter(b=>b.date.startsWith(ym)&&(reportAccountFilter==='all'||b.accountId===Number(reportAccountFilter)||(b.type==='transfer'&&b.otherAccountId===Number(reportAccountFilter))));
+  const code=reportAccountFilter==='all'?localDefaultCurrency():localSpec(Number(reportAccountFilter)).currency;
+  const all=state.bookings.filter(b=>localSpec(b.accountId).currency===code&&b.date.startsWith(ym)&&(reportAccountFilter==='all'||b.accountId===Number(reportAccountFilter)||(b.type==='transfer'&&b.otherAccountId===Number(reportAccountFilter))));
   const income=all.filter(b=>b.type==='income').reduce((n,b)=>n+b.amountCents,0);
   const expense=all.filter(b=>b.type==='expense').reduce((n,b)=>n+b.amountCents,0);
   const grouped=new Map<number,number>();
@@ -518,18 +538,19 @@ function reportMonthHtml(ym:string):string {
   const incomes=new Map<number,number>();
   for(const b of all.filter(b=>b.type==='income')) incomes.set(b.categoryId!, (incomes.get(b.categoryId!)??0)+b.amountCents);
   return `<div class="report-month"><h2>${esc(monthName(ym))}</h2>
-    <div class="report-metrics"><div><span>Einnahmen</span><strong class="income">+${formatEuro(income)}</strong></div>
-    <div><span>Ausgaben</span><strong class="expense">−${formatEuro(expense)}</strong></div>
-    <div class="report-net"><span>Saldo</span><strong class="${income-expense<0?'expense':'income'}">${formatEuro(income-expense)}</strong></div></div>
+    <div class="report-metrics"><div><span>Einnahmen</span><strong class="income">+${localMoneyFormat(income,code)}</strong></div>
+    <div><span>Ausgaben</span><strong class="expense">−${localMoneyFormat(expense,code)}</strong></div>
+    <div class="report-net"><span>Saldo</span><strong class="${income-expense<0?'expense':'income'}">${localMoneyFormat(income-expense,code)}</strong></div></div>
     <h3>Ausgaben nach Kategorien</h3>
-    ${rows.length ? rows.map(([id,value])=>`<div class="report-category"><div class="report-line"><span>${esc(getCategory(id))}</span><strong>${formatEuro(value)}</strong></div><div class="report-meter" aria-label="Anteil an den Ausgaben"><span style="width:${Math.max(1,Math.round(value/maxCategory*100))}%"></span></div></div>`).join('') : '<p class="muted small">Keine Ausgaben</p>'}
+    ${rows.length ? rows.map(([id,value])=>`<div class="report-category"><div class="report-line"><span>${esc(getCategory(id))}</span><strong>${localMoneyFormat(value,code)}</strong></div><div class="report-meter" aria-label="Anteil an den Ausgaben"><span style="width:${Math.max(1,Math.round(value/maxCategory*100))}%"></span></div></div>`).join('') : '<p class="muted small">Keine Ausgaben</p>'}
     <h3>Einnahmen nach Kategorien</h3>
-    ${incomes.size?[...incomes].sort((a,b)=>b[1]-a[1]).map(([id,value])=>`<div class="report-line"><span>${esc(getCategory(id))}</span><strong>${formatEuro(value)}</strong></div>`).join(''):'<p class="muted small">Keine Einnahmen</p>'}
+    ${incomes.size?[...incomes].sort((a,b)=>b[1]-a[1]).map(([id,value])=>`<div class="report-line"><span>${esc(getCategory(id))}</span><strong>${localMoneyFormat(value,code)}</strong></div>`).join(''):'<p class="muted small">Keine Einnahmen</p>'}
     <p class="muted small">${all.length} Buchungen im Monat, davon ${all.filter(b=>b.type==='transfer').length} Umbuchungen (nicht als Einnahme/Ausgabe gezählt)</p>
   </div>`;
 }
 function reportsHtml():string {
-  const reportRows=state.bookings.filter(b=>reportAccountFilter==='all'||b.accountId===Number(reportAccountFilter)||(b.type==='transfer'&&b.otherAccountId===Number(reportAccountFilter)));
+  const code=reportAccountFilter==='all'?localDefaultCurrency():localSpec(Number(reportAccountFilter)).currency;
+  const reportRows=state.bookings.filter(b=>localSpec(b.accountId).currency===code&&(reportAccountFilter==='all'||b.accountId===Number(reportAccountFilter)||(b.type==='transfer'&&b.otherAccountId===Number(reportAccountFilter))));
   const trend=monthlyTrend(reportRows,reportMonth);
   const max=Math.max(1,...trend.map(r=>r.incomeCents+r.expenseCents));
   return `<section class="intro"><div><div class="eyebrow">Monatliche Auswertung</div><h1>Monatsbericht</h1></div><button class="btn secondary no-print" data-action="print-report">Drucken</button></section>
@@ -543,7 +564,7 @@ function reportsHtml():string {
       <div class="trend-legend"><span class="trend-income-mark">Einnahmen</span><span class="trend-expense-mark">Ausgaben</span></div>
       <div class="trend-list">${trend.map(t=>`<div class="trend-row"><span>${esc(monthName(t.month))}</span><div class="trend-bars">
          ${t.incomeCents>0?`<i class="trend-income" style="width:${Math.round(t.incomeCents/max*100)}%"></i>`:''}${t.expenseCents>0?`<i class="trend-expense" style="width:${Math.round(t.expenseCents/max*100)}%"></i>`:''}</div>
-         <strong class="${t.incomeCents-t.expenseCents<0?'expense':'income'}">${formatEuro(t.incomeCents-t.expenseCents)}</strong></div>`).join('')}</div>
+         <strong class="${t.incomeCents-t.expenseCents<0?'expense':'income'}">${localMoneyFormat(t.incomeCents-t.expenseCents,code)}</strong></div>`).join('')}</div>
       <p class="muted small">Der Jahresverlauf enthält auch Monate ohne Buchungen. Die Beträge sind lokal berechnet.</p></section>`;
 }
 const frequencyName=(v:Frequency)=>({daily:'Täglich',weekly:'Wöchentlich',monthly:'Monatlich',yearly:'Jährlich'}[v]);
@@ -554,7 +575,7 @@ function recurringHtml():string{
     <section class="card"><div class="section-title"><h2>Regeln (${ordered.length})</h2><button class="btn secondary" data-action="run-due">Fällige ausführen</button></div>
     <p class="muted small">${inactive?inactive+' inaktive Regel(n), darunter möglicherweise importierte Financisto-Vorlagen. Diese werden erst nach manueller Prüfung und Aktivierung ausgeführt. ':''}Fällige aktive Einträge werden beim Öffnen/Fortsetzen der App nachgeholt; bei geschlossener App erfolgt keine Buchung um Mitternacht.</p>
     ${ordered.length?ordered.map(r=>`<div class="settings-line"><div class="setting-details"><strong>${esc(r.title)} ${r.active?'':'(inaktiv)'}</strong>
-      <span>${esc(kindName(r.type))} · ${formatEuro(r.amountCents)} · ${frequencyName(r.frequency)}${r.interval>1?' alle '+r.interval:''}</span>
+      <span>${esc(kindName(r.type))} · ${localMoney(r.amountCents,r.accountId)} · ${frequencyName(r.frequency)}${r.interval>1?' alle '+r.interval:''}</span>
       <span>${r.active?'Nächste Fälligkeit':'Vorgemerkt (inaktiv)'}: ${friendlyDate(r.nextOn)} · ${r.runs} ausgeführt</span></div>
       <button class="btn secondary settings-edit" data-action="edit-recurring" data-id="${r.id}">Bearbeiten</button></div>`).join('') : '<div class="empty">Noch keine wiederkehrenden Regeln vorhanden.</div>'}</section>`;
 }
@@ -568,7 +589,7 @@ function categoryPickerHtml(prefix:'book'|'rule', kind:CategoryKind, selectedId?
     <span class="field-help">Pfeil: alle Einträge. Oder suchen und auswählen; neue Kategorie ausdrücklich anlegen.</span></div>`;
 }
 function recurringTypeFields(type:BookingType,selectedCategory?:number|null,selectedAccount?:number|null):string {
-  return type==='transfer'?`<label class="field">Zielkonto<select id="rule-other"><option value="">Bitte wählen</option>${state.accounts.map(a=>option(a.id,a.name,selectedAccount)).join('')}</select></label>`:
+  return type==='transfer'?`<label class="field">Zielkonto<select id="rule-other"><option value="">Bitte wählen</option>${state.accounts.map(a=>option(a.id,a.name+' · '+currencySpec(a).currency,selectedAccount)).join('')}</select></label>`:
     categoryPickerHtml('rule',type,selectedCategory);
 }
 function payeePickerHtml(prefix:'book'|'rule', selectedId?:number|null):string {
@@ -674,8 +695,8 @@ function ruleDialog(rule?:RecurringRule):void {
   const type=rule?.type??'expense';
   const fields=`<label class="field">Bezeichnung<input id="rule-title" maxlength="100" required value="${esc(rule?.title??'')}" placeholder="z. B. Miete"></label>
     <div class="form-grid"><label class="field">Art<select id="rule-type"><option value="expense" ${type==='expense'?'selected':''}>Ausgabe</option><option value="income" ${type==='income'?'selected':''}>Einnahme</option><option value="transfer" ${type==='transfer'?'selected':''}>Umbuchung</option></select></label>
-    <label class="field">Betrag in €<input id="rule-amount" required inputmode="decimal" value="${rule?moneyInput(rule.amountCents):''}" placeholder="0,00"></label></div>
-    <div class="form-grid"><label class="field">Konto<select id="rule-account">${state.accounts.map(a=>option(a.id,a.name,rule?.accountId??defaultAccountId())).join('')}</select></label><div id="rule-second">${recurringTypeFields(type,rule?.categoryId,rule?.otherAccountId)}</div></div>
+    <label class="field">Betrag (<span id="rule-currency">${esc(localSpec(rule?.accountId??defaultAccountId()).currency)}</span>)<input id="rule-amount" required inputmode="decimal" value="${rule?moneyInput(rule.amountCents,rule.accountId):''}" placeholder="0,00"></label></div>
+    <div class="form-grid"><label class="field">Konto<select id="rule-account">${state.accounts.map(a=>option(a.id,a.name+' · '+currencySpec(a).currency,rule?.accountId??defaultAccountId())).join('')}</select></label><div id="rule-second">${recurringTypeFields(type,rule?.categoryId,rule?.otherAccountId)}</div></div>
     ${payeePickerHtml('rule',rule?.payeeId)}
     <label class="field">Notiz<textarea id="rule-note" maxlength="1000">${esc(rule?.note??'')}</textarea></label>
     <div class="form-grid"><label class="field">Rhythmus<select id="rule-frequency">${(['daily','weekly','monthly','yearly'] as Frequency[]).map(f=>`<option value="${f}" ${f===(rule?.frequency??'monthly')?'selected':''}>${frequencyName(f)}</option>`).join('')}</select></label>
@@ -694,7 +715,7 @@ function ruleDialog(rule?:RecurringRule):void {
     const startOn=txt('rule-start');
     const input:RecurringInput={title:txt('rule-title').trim(),type:kind,
       accountId:Number(txt('rule-account')),otherAccountId:otherId,categoryId,
-      payeeId:null,amountCents:parseEuro(txt('rule-amount')),
+      payeeId:null,amountCents:parseMinor(txt('rule-amount'),localSpec(Number(txt('rule-account')))),
       note:txt('rule-note').trim(),frequency:txt('rule-frequency') as Frequency,
       interval:Number(txt('rule-interval')),startOn,dayOfMonth:Number(startOn.slice(-2)),
       endOn:txt('rule-end')||null,maxRuns:txt('rule-limit')?Number(txt('rule-limit')):null,
@@ -713,6 +734,7 @@ function ruleDialog(rule?:RecurringRule):void {
     dlg.querySelector('#rule-second')!.innerHTML=recurringTypeFields(kind);
     setupCategoryPicker(dlg,'rule');
   });
+  bindLocalCurrencyChange(dlg,'rule');
   if(rule) dlg.querySelector('#remove-recurring')?.addEventListener('click',async()=>{
     if(!window.confirm('Regel löschen? Bereits erzeugte Buchungen bleiben erhalten.'))return;
     try{await storage.removeRecurring(rule.id);dlg.close();state=await storage.read();scheduleSnapshotStaging();render();}
@@ -781,7 +803,7 @@ function importAuditsHtml():string {
       <p><strong>Nicht übernommene Vorlagen:</strong> ${report.counts.skippedTemplates??'nicht rekonstruierbar'} ${report.unsupportedTemplateIds.length?'· IDs '+esc(report.unsupportedTemplateIds.join(', ')):''}</p>
       <p><strong>Fehlende Kategorien:</strong> ${report.categoryGaps.length} · ${sumGaps(report.categoryGaps)} betroffene Buchungen</p>
       ${report.categoryGaps.length?`<div class="audit-rows">${report.categoryGaps.map(g=>`<div><span>Kategorie-ID ${g.id}</span><span>${g.bookingIds.length} Buchungen, ${g.templateIds.length} Vorlagen</span></div>`).join('')}</div>`:''}
-      ${report.accountChecks.length?`<h3>Kontostandsabgleich mit Quelldatei</h3><div class="audit-rows">${report.accountChecks.map(a=>`<div><span>${esc(a.name)}</span><span>${formatEuro(a.actualCents)} · Differenz ${formatEuro(a.differenceCents)}</span></div>`).join('')}</div>`:'<p class="muted small">Kein ursprünglicher Kontostandsabgleich gespeichert.</p>'}
+      ${report.accountChecks.length?`<h3>Kontostandsabgleich mit Quelldatei</h3><div class="audit-rows">${report.accountChecks.map(a=>`<div><span>${esc(a.name)}</span><span>${formatMoney(a.actualCents,currencySpec(a))} · Differenz ${formatMoney(a.differenceCents,currencySpec(a))}</span></div>`).join('')}</div>`:'<p class="muted small">Kein ursprünglicher Kontostandsabgleich gespeichert.</p>'}
       ${report.notes.map(n=>`<p class="muted small">${esc(n)}</p>`).join('')}
     </details></section>`;
 }
@@ -810,7 +832,7 @@ async function importLegacyFile(file:File):Promise<void>{
     <button type="button" class="btn secondary" id="save-only-audit">Nur Analyse speichern (keine Daten ersetzen)</button>
     <p><strong>Wiederkehrende Vorlagen:</strong> ${importedTemplates} sicher erkannt und <strong>deaktiviert</strong> übernommen; ${skippedTemplates} mangels eindeutigem Format nicht übernommen.</p>
     <details class="audit-list"><summary><strong>Kontostandsabgleich: ${accountChecks.every(a=>a.differenceCents===0)?'alle '+accountChecks.length+' Konten rechnerisch korrekt':'Abweichungen entdeckt'}</strong> – Einzelwerte anzeigen</summary>
-    <div class="audit-rows">${accountChecks.map(a=>`<div><span>${esc(a.name)}</span><span>${formatEuro(a.actualCents)} · Differenz ${formatEuro(a.differenceCents)}${state.accounts.some(old=>old.id===a.id&&old.name===a.name)?' · bisher: '+formatEuro(accountBalance(state,a.id)):''}</span></div>`).join('')}</div>
+    <div class="audit-rows">${accountChecks.map(a=>`<div><span>${esc(a.name)}</span><span>${formatMoney(a.actualCents,currencySpec(a))} · Differenz ${formatMoney(a.differenceCents,currencySpec(a))}${state.accounts.some(old=>old.id===a.id&&old.name===a.name)?' · bisher: '+localMoney(accountBalance(state,a.id),a.id):''}</span></div>`).join('')}</div>
     <p class="muted small">Differenz: umgerechneter Offline-Saldo gegenüber Financisto-Kontostand aus dieser Datei. ${matchingExisting.length?'„Bisher“ zeigt die Salden bereits lokal vorhandener gleichnamiger Konten mit derselben ID.':''} Die Rückrechnung allein ist kein unabhängiger Nachweis der Richtigkeit: bitte die Zahlen zusätzlich in Financisto vergleichen.</p></details>
     <p>${esc(informationalNotes.join(' '))}</p>
     ${missingReferences.map(note=>`<p class="warning"><strong>Zu prüfen:</strong> ${esc(note)}</p>`).join('')}
@@ -868,15 +890,15 @@ function applyTheme():void {
 function dataCheckHtml():string {
   const result=inspectSnapshot(state,today());
   const warn=result.issues.filter(x=>x.kind==='warning').length;
-  const overall=result.balances.reduce((total,b)=>total+b.cents,0);
+  const overall=currencyBalances(state).map(b=>formatMoney(b.minor,b)).join(' · ')||formatEuro(0);
   return `<section class="intro"><div><div class="eyebrow">Datensicherheit</div><h1>Lokale Datenprüfung</h1></div><button class="btn secondary" data-action="go-settings">Zurück</button></section>
     <section class="card"><h2>${warn?'Prüfung mit Hinweisen':'Prüfung ohne Referenzfehler'}</h2><p class="muted small">Alle Daten werden nur auf diesem Gerät gelesen. Es findet keine Veränderung und keine Verbindung zu einer Bank statt.</p>
     <div class="audit-stats"><div><strong>${result.totals.accounts}</strong><span>Konten</span></div><div><strong>${result.totals.categories}</strong><span>Kategorien</span></div>
     <div><strong>${result.totals.payees}</strong><span>Empfänger</span></div><div><strong>${result.totals.bookings}</strong><span>Buchungen</span></div></div>
-    <p><strong>Gesamtbestand (berechnet): ${formatEuro(overall)}</strong></p>
+    <p><strong>Gesamtbestand (berechnet): ${esc(overall)}</strong></p>
     ${result.issues.map(v=>`<div class="inventory-issue ${v.kind}"><strong>${esc(v.title)}</strong><p>${esc(v.detail)}</p></div>`).join('')}
     <div class="btn-row"><button class="btn primary" data-action="export-data-check">Prüfbericht als TXT</button><button class="btn secondary" data-action="export-backup">JSON-Sicherung erstellen</button></div></section>
-    <section class="card"><h2>Kontostände</h2>${result.balances.map(b=>`<div class="report-line"><span>${esc(b.name)}</span><strong>${formatEuro(b.cents)}</strong></div>`).join('')}</section>`;
+    <section class="card"><h2>Kontostände</h2>${result.balances.map(b=>`<div class="report-line"><span>${esc(b.name)}</span><strong>${formatMoney(b.cents,b)}</strong></div>`).join('')}</section>`;
 }
 /** Licensed source and attribution are shipped in the APK, so this page works offline. */
 function licenseSettingsHtml():string {
@@ -926,7 +948,7 @@ function settingsHtml(): string {
     <section class="card"><div class="section-title"><h2><button type="button" class="manage-toggle" data-action="toggle-accounts" aria-expanded="${accountsOpen}" aria-controls="account-management"><span class="manage-chevron">⌄</span> Konten (${state.accounts.length})</button></h2><button class="btn text" data-action="add-account">+ Hinzufügen</button></div>
       <div id="account-management" data-master-list ${accountsOpen?'':'hidden'}>
       ${masterSearchHtml('local-account-manage-search','accounts',uiEnglish())}
-      <div class="master-results">${state.accounts.map(a=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(a.name,a.id)}><div class="setting-details"><strong>${esc(a.name)}${accountChoice===a.id?' · ★ Standard':''}</strong><span>Anfangsbestand: ${formatEuro(a.openingCents)} · Aktuell: ${formatEuro(balances.get(a.id)??0)}</span></div>${masterActionIcons('account',a.id,uiEnglish())}</div>`).join('') || '<div class="empty">Noch keine Konten</div>'}</div><p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p><div class="btn-row"><button class="btn secondary" data-action="reconcile-account">Kontostand abgleichen</button></div></div></section>
+      <div class="master-results">${state.accounts.map(a=>`<div class="settings-line master-list-row" ${masterSearchRowAttrs(a.name,a.id)}><div class="setting-details"><strong>${esc(a.name)}${accountChoice===a.id?' · ★ Standard':''}</strong><span>Anfangsbestand: ${localMoney(a.openingCents,a.id)} · Aktuell: ${localMoney(balances.get(a.id)??0,a.id)}</span></div>${masterActionIcons('account',a.id,uiEnglish())}</div>`).join('') || '<div class="empty">Noch keine Konten</div>'}</div><p class="empty master-no-results" hidden>${uiEnglish()?'No matching entries.':'Keine passenden Einträge gefunden.'}</p><div class="btn-row"><button class="btn secondary" data-action="reconcile-account">Kontostand abgleichen</button></div></div></section>
     <section class="card"><div class="section-title"><h2>Standardkonto</h2></div>
       <label class="field">Bei neuen Buchungen und Regeln vorausgewähltes Konto
       <select id="preferred-account"><option value="">Kein Standardkonto (erstes Konto verwenden)</option>${state.accounts.map(a=>option(a.id,a.name,accountChoice)).join('')}</select></label>
@@ -1851,7 +1873,7 @@ function bankPreviewChoices():PreviewChoices{
       categories:categoryPathOptions(remote.categories),payees:remote.payees,
       categoryUsage:latestSuggestionUsage(remote.bookings,b=>b.categoryId),payeeUsage:latestSuggestionUsage(remote.bookings,b=>payeesByName.get(key(b.payeeTitle??'')))};
   }
-  return {mode:'local',accounts:state.accounts.map(a=>({id:a.id,name:a.name,active:true,currency:'EUR',decimals:2})),
+  return {mode:'local',accounts:state.accounts.map(a=>({id:a.id,name:a.name,active:true,...currencySpec(a)})),
     categories:categoryPathOptions(state.categories),payees:state.payees,categoryUsage:latestSuggestionUsage(state.bookings,b=>b.categoryId),
     payeeUsage:latestSuggestionUsage(state.bookings,b=>b.payeeId)};
 }
@@ -1889,6 +1911,10 @@ async function resolveBankBooking(id:string,scope:string,decision:'booked'|'dism
 function render(): void {
   if(appLockEnabled&&!appUnlocked){renderLocked();return;}
   if(appLockEnabled&&backgroundStamp!==null){renderLocked();return;}
+  if(!serverMode){
+    if(!validLocalCurrency(homeCompare.currency))homeCompare={...homeCompare,currency:localDefaultCurrency(),account:'all'};
+    if(!validLocalCurrency(historyFilter.currency))historyFilter={...historyFilter,currency:localDefaultCurrency(),account:'all'};
+  }
   applyTheme();
   const masterQueries=new Map(Array.from(app.querySelectorAll<HTMLInputElement>('input[data-master-search]')).map(input=>[input.id,input.value]));
   const activeMasterSearch=document.activeElement instanceof HTMLInputElement&&document.activeElement.hasAttribute('data-master-search')?document.activeElement:null;
@@ -1898,7 +1924,7 @@ function render(): void {
       <span><strong>${serverMode?'AKTIV: DASHBOARD-SERVER':'AKTIV: LOKAL'}</strong><small>${serverMode?` · ${esc(remote.server)} · Buchungen nur auf dem Server`:' · Buchungen nur auf diesem Gerät'}</small></span>
     </div>
     <main class="wrap" id="content" tabindex="-1">${message?`<div class="error" role="alert">${esc(message)}</div>`:''}${serverMode?(view==='settings'?serverSettingsHtml(remote,state.settings.theme)+appLockSettingsHtml()+licenseSettingsHtml()+languageSettingsHtml():serverPageHtml(remote,view==='bookings'?'bookings':view==='reports'?'reports':view==='recurring'?'recurring':'home')):(view==='home'?homeHtml():view==='bookings'?bookingsViewHtml():view==='recurring'?recurringHtml():view==='reports'?renderHistory({prefix:'local-history',filter:historyFilter,
-  accounts:state.accounts.map(a=>({id:a.id,name:a.name,currency:'EUR'})),
+  accounts:state.accounts.map(a=>({id:a.id,name:a.name,...currencySpec(a)})),
   categories:state.categories,report:localHistoryReport(state,historyFilter,today()),
   filtersOpen:historyFiltersOpen,local:true}):view==='import-audits'?importAuditsHtml():view==='data-check'?dataCheckHtml():settingsHtml())}</main>
     <nav class="nav" aria-label="Hauptnavigation"><button data-action="go-home" class="${view==='home'?'active':''}"><span class="nav-icon">⌂</span>Übersicht</button><button data-action="go-bookings" class="${view==='bookings'?'active':''}"><span class="nav-icon">▤</span>Buchungen</button><button data-action="go-recurring" class="${view==='recurring'?'active':''}"><span class="nav-icon">↻</span>Regeln</button><button data-action="go-reports" class="${view==='reports'?'active':''}"><span class="nav-icon">▥</span>Historie</button><button data-action="go-settings" class="${view==='settings'||view==='import-audits'||view==='data-check'?'active':''}"><span class="nav-icon">⚙</span>Mehr</button></nav>`;
@@ -1960,9 +1986,14 @@ function showDialog(title: string, fields: string, submit: (dialog: HTMLDialogEl
 }
 function addAccount(): void {
   showDialog('Konto anlegen', `<label class="field">Kontoname<input id="account-name" maxlength="100" required autocomplete="off" placeholder="z. B. Girokonto"></label>
-    <label class="field">Anfangsbestand in €<input id="account-opening" data-select-on-focus required inputmode="decimal" value="0,00" placeholder="0,00"></label>`, async () => {
-      await storage.addAccount(txt('account-name'),parseSignedEuro(txt('account-opening')));
+    <label class="field">${uiEnglish()?'Currency':'Währung'}<select id="account-currency">${currencyOptions(localDefaultCurrency(),uiEnglish()?'en-GB':'de-DE')}</select></label>
+    <label class="field">Anfangsbestand (<span id="account-currency-label">${esc(localDefaultCurrency())}</span>)<input id="account-opening" data-select-on-focus required inputmode="decimal" value="0" placeholder="0"></label>
+    <p class="muted small">${uiEnglish()?'Currency is fixed after account creation.':'Die Währung ist nach der Kontoanlage festgelegt.'}</p>`, async () => {
+      const spec=localCurrency(txt('account-currency'));
+      await storage.addAccount(txt('account-name'),parseMinor(txt('account-opening'),spec,true,true),spec);
   });
+  const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
+  dlg.querySelector('#account-currency')?.addEventListener('change',()=>{dlg.querySelector('#account-currency-label')!.textContent=txt('account-currency');const input=dlg.querySelector<HTMLInputElement>('#account-opening')!;input.value='0';});
 }
 
 function payeeDialog(id?:number):void {
@@ -2129,30 +2160,31 @@ function reconcileAccountDialog(accountId?:number):void{
   const current=(id:number)=>accountBalance(state,id,today());
   showDialog('Kontostand abgleichen', `<p class="muted small">Wie im Docker-Dashboard wird die Differenz als eigene nachvollziehbare Korrekturbuchung am heutigen Tag gespeichert. Der ursprüngliche Anfangsbestand und alte Buchungen bleiben unverändert.</p>
     <label class="field">Konto<select id="reconcile-account">${state.accounts.map(a=>option(a.id,a.name,initial)).join('')}</select></label>
-    <p class="muted small" id="reconcile-current">Aktuell: ${formatEuro(current(initial))}</p>
-    <label class="field">Tatsächlicher Kontostand in €<input id="reconcile-target" data-select-on-focus required inputmode="decimal" value="${moneyInput(current(initial))}"></label>
+    <p class="muted small" id="reconcile-current">Aktuell: ${localMoney(current(initial),initial)}</p>
+    <label class="field">Tatsächlicher Kontostand (<span id="reconcile-currency">${esc(localSpec(initial).currency)}</span>)<input id="reconcile-target" data-select-on-focus required inputmode="decimal" value="${moneyInput(current(initial),initial)}"></label>
     <label class="field">Notiz (optional)<input id="reconcile-note" maxlength="500" value="Kontostand abgeglichen" placeholder="z. B. Bankabgleich"></label>
-    <p class="muted small" id="reconcile-delta">Differenz: ${formatEuro(0)}</p>
+    <p class="muted small" id="reconcile-delta">Differenz: ${localMoney(0,initial)}</p>
     `,async()=>{
       const id=Number(txt('reconcile-account'));
-      const amount=parseSignedEuro(txt('reconcile-target'));
+      const amount=parseMinor(txt('reconcile-target'),localSpec(id),true,true);
       const plan=planAccountReconciliation(state,id,amount,today(),txt('reconcile-note'));
       if(!plan){message='Kontostand ist bereits korrekt, keine Buchung angelegt.';return;}
       await storage.reconcileAccount(id,amount,today(),txt('reconcile-note'));
-      message=`Kontostand mit ${plan.kind==='income'?'Zugang':'Abgang'} von ${formatEuro(plan.amountCents)} abgeglichen.`;
+      message=`Kontostand mit ${plan.kind==='income'?'Zugang':'Abgang'} von ${localMoney(plan.amountCents,id)} abgeglichen.`;
   },'Abgleich speichern');
   const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
   const update=()=>{
     const id=Number((dlg.querySelector<HTMLSelectElement>('#reconcile-account'))?.value||0);
     const old=current(id);
-    const line=dlg.querySelector<HTMLElement>('#reconcile-current');if(line)line.textContent=`Aktuell: ${formatEuro(old)}`;
+    const line=dlg.querySelector<HTMLElement>('#reconcile-current');if(line)line.textContent=`Aktuell: ${localMoney(old,id)}`;
     const diff=dlg.querySelector<HTMLElement>('#reconcile-delta');
     const target=dlg.querySelector<HTMLInputElement>('#reconcile-target');
-    if(diff&&target){try {diff.textContent=`Differenz: ${formatEuro(parseSignedEuro(target.value)-old)}`;}catch {diff.textContent='Bitte gültigen Betrag eingeben';}}
+    if(diff&&target){try {diff.textContent=`Differenz: ${localMoney(parseMinor(target.value,localSpec(id),true,true)-old,id)}`;}catch {diff.textContent='Bitte gültigen Betrag eingeben';}}
   };
   dlg.querySelector('#reconcile-account')?.addEventListener('change',()=>{
     const id=Number(txt('reconcile-account'));
-    const input=dlg.querySelector<HTMLInputElement>('#reconcile-target');if(input)input.value=moneyInput(current(id));
+    const input=dlg.querySelector<HTMLInputElement>('#reconcile-target');if(input)input.value=moneyInput(current(id),id);
+    dlg.querySelector('#reconcile-currency')!.textContent=localSpec(id).currency;
     update();
   });
   dlg.querySelector('#reconcile-target')?.addEventListener('input',update);
@@ -2175,9 +2207,9 @@ function editAccount(id: number): void {
   const acc=state.accounts.find(a=>a.id===id);
   if (!acc) return;
   showDialog('Konto bearbeiten', `<label class="field">Kontoname<input id="account-name" maxlength="100" required value="${esc(acc.name)}"></label>
-    <label class="field">Anfangsbestand in €<input id="account-opening" data-select-on-focus required inputmode="decimal" value="${moneyInput(acc.openingCents)}"></label>
+    <label class="field">Anfangsbestand (${esc(localSpec(id).currency)})<input id="account-opening" data-select-on-focus required inputmode="decimal" value="${moneyInput(acc.openingCents,id)}"></label>
     <p class="muted small">Eine Änderung des Anfangsbestands verändert auch den aktuellen Kontostand.</p>`,async()=>{
-    await storage.updateAccount(id,txt('account-name'),parseSignedEuro(txt('account-opening')));
+    await storage.updateAccount(id,txt('account-name'),parseMinor(txt('account-opening'),localSpec(id),true,true));
   },'Speichern',`<button type="button" class="btn danger" id="remove-account">Löschen</button>`);
   const dlg=document.querySelector<HTMLDialogElement>('dialog:last-of-type')!;
   dlg.querySelector('#remove-account')?.addEventListener('click',async()=>{
@@ -2221,7 +2253,7 @@ async function restoreBackup(file: File): Promise<void> {
     <p><strong>Exportiert:</strong> ${esc(new Date(exportedAt).toLocaleString('de-DE'))}</p>
     <p><strong>Enthalten:</strong> ${snapshot.accounts.length} Konten, ${snapshot.categories.length} Kategorien, ${snapshot.payees.length} Empfänger, ${snapshot.bookings.length} Buchungen, ${snapshot.recurringRules.length} Regeln, ${snapshot.importReports.length} Importprotokolle.</p>
     <p><strong>Kontostände der Sicherung:</strong></p>
-    ${[...calculateBalances(snapshot)].map(([id,balance])=>`<div class="report-line"><span>${esc(snapshot.accounts.find(a=>a.id===id)?.name??'Konto')}</span><strong>${formatEuro(balance)}</strong></div>`).join('')}
+    ${[...calculateBalances(snapshot)].map(([id,balance])=>`<div class="report-line"><span>${esc(snapshot.accounts.find(a=>a.id===id)?.name??'Konto')}</span><strong>${formatMoney(balance,currencySpec(snapshot.accounts.find(a=>a.id===id)))}</strong></div>`).join('')}
     <p class="muted small">Vergleiche die angezeigten Kontostände mit dem erwarteten Datenstand, bevor du überschreibst.</p>
     <p class="warning"><strong>Achtung:</strong> Beim Wiederherstellen werden die aktuell gespeicherten ${state.bookings.length} Buchungen, Konten/Kategorien und Importprotokolle ersetzt. Alte JSON-Sicherungen enthalten noch keine Importberichte. Kein Zusammenführen!</p></div>
     <label class="field">Zum Bestätigen <strong>WIEDERHERSTELLEN</strong> eingeben<input id="restore-confirm" autocomplete="off" placeholder="WIEDERHERSTELLEN" required></label>`;
@@ -2234,8 +2266,18 @@ async function restoreBackup(file: File): Promise<void> {
     message='Sicherung erfolgreich wiederhergestellt.';
   },'Daten ersetzen');
 }
+function bindLocalCurrencyChange(dlg:HTMLDialogElement,prefix:'book'|'rule'):void{
+  const account=dlg.querySelector<HTMLSelectElement>('#'+prefix+'-account')!;
+  const amount=dlg.querySelector<HTMLInputElement>('#'+prefix+'-amount')!;
+  let previous=localSpec(Number(account.value));
+  account.addEventListener('change',()=>{
+    const spec=localSpec(Number(account.value));
+    if(!sameCurrency(previous,spec)){amount.value='';dlg.querySelector('#'+prefix+'-currency')!.textContent=spec.currency;}
+    previous=spec;
+  });
+}
 function bookTypeFields(type:BookingType,selectedCategory?:number|null,otherAccount?:number|null):string {
-  if(type==='transfer')return `<label class="field" id="booking-second">Zielkonto<select id="book-other" required><option value="">Bitte wählen</option>${state.accounts.map(a=>option(a.id,a.name,otherAccount)).join('')}</select></label>`;
+  if(type==='transfer')return `<label class="field" id="booking-second">Zielkonto<select id="book-other" required><option value="">Bitte wählen</option>${state.accounts.map(a=>option(a.id,a.name+' · '+currencySpec(a).currency,otherAccount)).join('')}</select></label>`;
   return `<div id="booking-second">${categoryPickerHtml('book',type,selectedCategory)}</div>`;
 }
 function bookingDialog(b?: Booking, clone = false): void {
@@ -2243,8 +2285,8 @@ function bookingDialog(b?: Booking, clone = false): void {
   const type = b?.type ?? 'expense';
   const account = b?.accountId ?? defaultAccountId();
   const other = b?.otherAccountId ?? null;
-  const fields = `<div class="form-grid"><label class="field">Buchungsart<select id="book-type"><option value="expense" ${type==='expense'?'selected':''}>Ausgabe</option><option value="income" ${type==='income'?'selected':''}>Einnahme</option><option value="transfer" ${type==='transfer'?'selected':''}>Umbuchung</option></select></label><label class="field">Betrag (€)<input id="book-amount" inputmode="decimal" required value="${b?moneyInput(b.amountCents):''}" placeholder="0,00"></label></div>
-    <div class="form-grid"><label class="field">Konto<select id="book-account" required>${state.accounts.map(a=>option(a.id,a.name,account)).join('')}</select></label><div id="second-field">${bookTypeFields(type,b?.categoryId,other)}</div></div>
+  const fields = `<div class="form-grid"><label class="field">Buchungsart<select id="book-type"><option value="expense" ${type==='expense'?'selected':''}>Ausgabe</option><option value="income" ${type==='income'?'selected':''}>Einnahme</option><option value="transfer" ${type==='transfer'?'selected':''}>Umbuchung</option></select></label><label class="field">Betrag (<span id="book-currency">${esc(localSpec(account).currency)}</span>)<input id="book-amount" inputmode="decimal" required value="${b?moneyInput(b.amountCents,b.accountId):''}" placeholder="0,00"></label></div>
+    <div class="form-grid"><label class="field">Konto<select id="book-account" required>${state.accounts.map(a=>option(a.id,a.name+' · '+currencySpec(a).currency,account)).join('')}</select></label><div id="second-field">${bookTypeFields(type,b?.categoryId,other)}</div></div>
     <div class="form-grid"><label class="field">Datum<input id="book-date" type="date" required value="${clone ? today() : b?.date ?? today()}"></label>${payeePickerHtml('book',b?.payeeId)}</div>
     <label class="field">Notiz<textarea id="book-note" maxlength="1000" placeholder="Optional">${esc(b?.note??'')}</textarea></label>`;
   showDialog(clone?'Buchung klonen':b?'Buchung bearbeiten':'Neue Buchung',fields,async()=>{
@@ -2256,7 +2298,7 @@ function bookingDialog(b?: Booking, clone = false): void {
     const input: BookingInput = {
       type:nowType,accountId,otherAccountId:nowType==='transfer'?(second||null):null,
       categoryId:nowType==='transfer'?null:(second||null),payeeId:null,
-      amountCents:parseEuro(txt('book-amount'), b?.amountCents===0),date:txt('book-date'),note:txt('book-note').trim()
+      amountCents:parseMinor(txt('book-amount'),localSpec(accountId),b?.amountCents===0),date:txt('book-date'),note:txt('book-note').trim()
     };
     // Validate first: invalid bookings must not create orphaned payee entries.
     checkBooking(input,state);
@@ -2275,6 +2317,7 @@ function bookingDialog(b?: Booking, clone = false): void {
   });
   const payee = dlg.querySelector<HTMLInputElement>('#book-payee')!;
   payee.closest('.payee-field')!.classList.toggle('hide',type==='transfer');
+  bindLocalCurrencyChange(dlg,'book');
   if (b && !clone) dlg.querySelector('#remove-booking')?.addEventListener('click',async()=>{
     if (!window.confirm('Diese Buchung wirklich löschen?')) return;
     try {await storage.removeBooking(b.id);dlg.close();state=await storage.read();scheduleSnapshotStaging();render();}
@@ -2447,7 +2490,7 @@ async function click(action: string, id?: number): Promise<void> {
     case 'go-home':view='home';render();if(serverMode)void loadMonthlyFor('home');break;
     case 'local-home-reset':{
       const current=today().slice(0,7);
-      homeCompare={first:current,second:calendarMonth(current,-1),currency:'EUR',account:'all',category:'all'};
+      homeCompare={first:current,second:calendarMonth(current,-1),currency:localDefaultCurrency(),account:'all',category:'all'};
       render();break;
     }
     case 'go-bookings':{
@@ -2474,7 +2517,7 @@ async function click(action: string, id?: number): Promise<void> {
     case 'local-history-last-12':{
       const end=today().slice(0,7);
       const first=calendarMonth(end,action==='local-history-last-12'?-11:-1);
-      historyFilter={first,second:end,currency:'EUR',account:'all',category:'all'};
+      historyFilter={first,second:end,currency:localDefaultCurrency(),account:'all',category:'all'};
       render();break;
     }
     case 'local-history-reload':render();break;

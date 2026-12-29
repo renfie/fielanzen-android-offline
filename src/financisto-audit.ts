@@ -58,6 +58,5 @@ export function auditOriginalFinancisto(plain:string):LegacyAudit{
     else if(inBlock){const offset=line.indexOf(':');if(offset>0)fields[line.slice(0,offset)]=line.slice(offset+1);}
   }
   if(inBlock||!result.accounts||!result.currency)throw new Error('Financisto-Sicherung: unvollständig oder ohne Konten/Währung.');
-  // The export path currently creates EUR with currency ID 1 and every account points to it.
   return result;
 }

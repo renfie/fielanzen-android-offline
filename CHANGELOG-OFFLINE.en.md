@@ -2,6 +2,13 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.16 (29 December 2026) – International currencies
+
+- Local accounts with fixed currency and decimal precision; separate totals, reports, bookings and CSV exports. No exchange-rate conversion.
+- Configurable bank profile currencies, aliases and number formats. Suggestions use only matching accounts in both modes.
+- Existing EUR data preserved; foreign-currency JSON backups use schema 5. Standalone Financisto supports multiple currencies; original templates remain EUR-only.
+- No finance dashboard changes. VersionCode 21600; [release notes](docs/releases/v0.2.16.md).
+
 ## 0.2.15 (29 December 2026) – Bank notification fix
 - Recognize amounts with “Euro”, EUR or € even before sentence punctuation; recognize “Geldausgang” as an expense.
 - Update unchanged legacy default phrases when loaded; preserve custom phrases, stored mappings and notification opt-in.

@@ -5,12 +5,12 @@
 // See LICENSE for the complete license text.
 
 import type {Booking,Snapshot} from './types.js';
-import {formatEuro} from './types.js';
+import {currencySpec,formatMoney,minorInput,sameCurrency,euro,type CurrencySpec} from './money.js';
 
 export interface BookingTotals { incomeCents:number; expenseCents:number; transferCents:number; count:number; }
 export interface MonthTotals extends BookingTotals { month:string; }
 export interface InventoryIssue {kind:'warning'|'info'; title:string; detail:string;}
-export interface InventoryCheck { totals:{accounts:number;categories:number;payees:number;bookings:number;rules:number;reports:number}; issues:InventoryIssue[]; balances:{id:number;name:string;cents:number}[]; }
+export interface InventoryCheck { totals:{accounts:number;categories:number;payees:number;bookings:number;rules:number;reports:number}; issues:InventoryIssue[]; balances:({id:number;name:string;cents:number}&CurrencySpec)[]; }
 
 export function calculateBalances(state:Snapshot,asOf?:string):Map<number,number>{
   const balances=new Map(state.accounts.map(a=>[a.id,a.openingCents]));
@@ -50,17 +50,19 @@ export function exportBookingsCsv(bookings:readonly Booking[],state:Snapshot):st
   const accountNames=new Map(state.accounts.map(a=>[a.id,a.name]));
   const categories=new Map(state.categories.map(c=>[c.id,c.name]));
   const payees=new Map(state.payees.map(p=>[p.id,p.name]));
-  const header=['Datum','Buchungs-ID','Art','Quellkonto','Zielkonto','Kategorie','Empfänger / Zahler','Betrag (EUR)','Notiz'];
+  const multi=state.accounts.some(a=>!sameCurrency(a,euro));
+  const header=['Datum','Buchungs-ID','Art','Quellkonto','Zielkonto','Kategorie','Empfänger / Zahler',multi?'Betrag':'Betrag (EUR)',...(multi?['Währung']:[]),'Notiz'];
   const lines=[header.map(v=>escapeCsv(v)).join(';')];
   for(const b of bookings){
     const kind=b.type==='income'?'Einnahme':b.type==='expense'?'Ausgabe':'Umbuchung';
-    const money=(b.type==='expense'?'-':'')+(b.amountCents/100).toFixed(2).replace('.',',');
+    const spec=currencySpec(state.accounts.find(a=>a.id===b.accountId));
+    const money=(b.type==='expense'?'-':'')+minorInput(b.amountCents,spec);
     const row=[escapeCsv(b.date),escapeCsv(b.id),escapeCsv(kind),
       escapeCsv(accountNames.get(b.accountId)??'',true),
       escapeCsv(b.otherAccountId===null?'':accountNames.get(b.otherAccountId)??'',true),
       escapeCsv(b.categoryId===null?'':categories.get(b.categoryId)??'',true),
       escapeCsv(b.payeeId===null?'':payees.get(b.payeeId)??'',true),
-      escapeCsv(money),escapeCsv(b.note,true)];
+      escapeCsv(money),...(multi?[escapeCsv(spec.currency)]:[]),escapeCsv(b.note,true)];
     lines.push(row.join(';'));
   }
   return '\uFEFF'+lines.join('\r\n')+'\r\n';
@@ -101,12 +103,24 @@ export function inspectSnapshot(state:Snapshot,asOf:string):InventoryCheck{
   const balances=calculateBalances(state);
   return {totals:{accounts:state.accounts.length,categories:state.categories.length,payees:state.payees.length,
     bookings:state.bookings.length,rules:state.recurringRules.length,reports:state.importReports.length},issues,
-    balances:state.accounts.map(x=>({id:x.id,name:x.name,cents:balances.get(x.id)??0}))};
+    balances:state.accounts.map(x=>({id:x.id,name:x.name,cents:balances.get(x.id)??0,...currencySpec(x)}))};
 }
 export function inventoryAsText(check:InventoryCheck,asOf:string):string{
   return [`FieLanzen Offline – Lokale Datenprüfung ${asOf}`,'',
     `Konten: ${check.totals.accounts}; Kategorien: ${check.totals.categories}; Empfänger: ${check.totals.payees}; Buchungen: ${check.totals.bookings}; Regeln: ${check.totals.rules}; Berichte: ${check.totals.reports}`,
-    '', 'Kontostände (berechnet):',...check.balances.map(b=>`  #${b.id}: ${b.name}: ${formatEuro(b.cents)}`),
+    '', 'Kontostände (berechnet):',...check.balances.map(b=>`  #${b.id}: ${b.name}: ${formatMoney(b.cents,b)}`),
     '', 'Hinweise:',...check.issues.map(v=>`  ${v.kind==='warning'?'WARNUNG':'INFO'}: ${v.title} – ${v.detail}`),'',
     'Diese Prüfung verändert keine Daten und ist kein Bankabgleich.'].join('\n');
+}
+
+/** Never add balances or booking amounts across currencies. */
+export function currencyBalances(state:Snapshot,asOf?:string):({minor:number}&CurrencySpec)[]{
+  const balances=calculateBalances(state,asOf),groups=new Map<string,{minor:number}&CurrencySpec>();
+  for(const a of state.accounts){const spec=currencySpec(a),key=spec.currency+':'+spec.decimals;const row=groups.get(key)??{...spec,minor:0};row.minor+=balances.get(a.id)??0;groups.set(key,row);}
+  return [...groups.values()];
+}
+export function currencyBookingTotals(bookings:readonly Booking[],state:Snapshot):({totals:BookingTotals}&CurrencySpec)[]{
+  const accounts=new Map(state.accounts.map(a=>[a.id,currencySpec(a)])),groups=new Map<string,{spec:CurrencySpec;bookings:Booking[]}>();
+  for(const b of bookings){const spec=accounts.get(b.accountId);if(!spec)continue;const key=spec.currency+':'+spec.decimals;const row=groups.get(key)??{spec,bookings:[]};row.bookings.push(b);groups.set(key,row);}
+  return [...groups.values()].map(({spec,bookings})=>({...spec,totals:bookingTotals(bookings)}));
 }

@@ -32,7 +32,7 @@ test('Leeres Backup funktioniert',()=>{
 test('Falsches Format, falsche Schema-Version und kaputtes JSON werden zurückgewiesen',()=>{
   assert.throws(()=>parseBackup('abc'),/JSON/);
   assert.throws(()=>parseBackup(JSON.stringify({format:'financisto',schemaVersion:1,data:original})),/kein FieLanzen/);
-  assert.throws(()=>parseBackup(exportBackup(original).replace('"schemaVersion": 4','"schemaVersion": 5')),/unbekannte/);
+  assert.throws(()=>parseBackup(exportBackup(original).replace('"schemaVersion": 4','"schemaVersion": 6')),/unbekannte/);
 });
 test('Sicherung mit ungültigen Buchungs-Referenzen wird zurückgewiesen',()=>{
   const broken=clone(original);broken.bookings[0].categoryId=123;

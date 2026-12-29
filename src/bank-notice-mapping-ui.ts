@@ -5,6 +5,7 @@
 import {bankNoticePlugin,bankNoticeAvailable} from './bank-notice-ui.js';
 import {findMerchantRule,resolveAccount,setAccountMapping,setMerchantRule,withoutMerchantRule,type BankMappings,type MerchantMapping} from './bank-notice-mapping.js';
 import {getMappings,putMappings,type MappingScope} from './bank-notice-mapping-store.js';
+import {currencySpec} from './money.js';
 import {previewAccounts,type PreviewChoices,type PreviewKind} from './bank-notice-preview.js';
 import {attachPicker} from './bank-notice-suggestions.js';
 import {exactSuggestion} from './suggestion-ui.js';
@@ -69,7 +70,8 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
   const content=panel.querySelector<HTMLElement>('#bank-mapping-content')!;
   const msg=panel.querySelector<HTMLElement>('#bank-mapping-message')!;
   let data:BankMappings|null=null,scope='';
-  let profiles:{id:string;name:string}[]=[];
+  let profiles:{id:string;name:string;currency?:string;decimals?:number}[]=[];
+  const selectedCurrency=()=>currencySpec(profiles.find(p=>p.id===selectedProvider));
   let busy=false,request=0;
   const good=()=>container.isConnected&&outer.open&&panel.open&&active();
   const providerName=()=>profiles.find(p=>p.id===selectedProvider)?.name??selectedProvider;
@@ -78,11 +80,11 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
     if(!profiles.length){content.textContent=t('Zuerst ein Bankprofil hinzufügen.','Add a bank profile first.');return;}
     const choices=getChoices();
     const saved=data.accounts.find(a=>a.providerId===selectedProvider);
-    const account=resolveAccount(data,selectedProvider,choices);
+    const account=resolveAccount(data,selectedProvider,choices,selectedCurrency());
     const rules=data.rules.filter(r=>r.providerId===selectedProvider);
-    content.innerHTML=`<label class="field">${t('Bankprofil','Bank profile')}<select id="mapping-provider">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProvider?'selected':''}>${esc(p.name)} (${data!.rules.filter(r=>r.providerId===p.id).length} ${t('Regeln','rules')})</option>`).join('')}</select></label>
+    content.innerHTML=`<label class="field">${t('Bankprofil','Bank profile')}<select id="mapping-provider">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===selectedProvider?'selected':''}>${esc(p.name)} · ${esc(currencySpec(p).currency)} (${data!.rules.filter(r=>r.providerId===p.id).length} ${t('Regeln','rules')})</option>`).join('')}</select></label>
       <p class="muted small">${choices.mode==='server'?t('Zuordnungen für den aktiven Dashboard-Geräteschlüssel.','Mappings for the active dashboard device key.'):t('Zuordnungen für die lokale Finanzverwaltung.','Mappings for local finances.')}</p>
-      <label class="field">${t('Standardkonto für dieses Profil','Default account for this profile')}<select id="mapping-account"><option value="">${t('Kein Standardkonto – manuell wählen','No default account – choose manually')}</option>${previewAccounts(choices).map(a=>`<option value="${a.id}" ${account?.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
+      <label class="field">${t('Standardkonto für dieses Profil','Default account for this profile')}<select id="mapping-account"><option value="">${t('Kein Standardkonto – manuell wählen','No default account – choose manually')}</option>${previewAccounts(choices,selectedCurrency()).map(a=>`<option value="${a.id}" ${account?.id===a.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></label>
       ${saved&&!account?`<p class="warning small">${t('Gespeichertes Konto nicht mehr eindeutig verfügbar. Bitte neu zuordnen.','Saved account no longer available unambiguously. Assign again.')}</p>`:''}
       <button type="button" class="btn primary" data-mapping-action="account">${t('Kontozuordnung speichern','Save account mapping')}</button>
       <p class="muted small">${t('Bei mehreren Bankkonten in derselben Bank-App kein pauschales Standardkonto wählen, wenn die Meldung das Konto nicht eindeutig nennt.','For multiple accounts in one bank app, do not set a blanket default if the notification does not identify the account.')}</p>
@@ -106,7 +108,7 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
       const latestScope=await getScope();
       if(serial!==request||!good()||latestScope!==currentScope)return;
       scope=currentScope;data=mappings;
-      profiles=status.profiles.map(p=>({id:p.id,name:p.name}));
+      profiles=status.profiles;
       if(!profiles.some(p=>p.id===selectedProvider))selectedProvider=profiles[0]?.id??'';
       display();
     }catch{if(good()&&serial===request){data=null;content.innerHTML='';msg.textContent=t('Zuordnungen nicht verfügbar. Bitte Einstellungen neu öffnen.','Mappings unavailable. Reopen settings.');}}
@@ -140,7 +142,7 @@ export function mountBankMappingSettings(container:HTMLElement,getChoices:()=>Pr
     const previous=rules[Number(button.dataset.ruleIndex)];
     if(action==='account'){
       const id=Number(content.querySelector<HTMLSelectElement>('#mapping-account')!.value);
-      const account=id?previewAccounts(choices).find(a=>a.id===id):null;
+      const account=id?previewAccounts(choices,selectedCurrency()).find(a=>a.id===id):null;
       if(id&&!account)return;
       void operate(()=>change(setAccountMapping(current,provider,account??null)));
     }else if(action==='add'||(action==='edit'&&previous)){
