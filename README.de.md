@@ -8,20 +8,20 @@
 
 <p align="center"><strong>Eigenständige Android-Finanzverwaltung – lokal oder mit dem Finanzdashboard verbunden.</strong></p>
 
-**Aktuelle Version:** [0.2.14](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.14) · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** [0.2.15](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.15) · **Android-Paketkennung:** `de.fielanzen.offline`
 
-**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.14.md)
+**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.15.md)
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Sie verwaltet private Finanzen ohne Server oder nutzt bei Bedarf die Mobile-API des separat entwickelten [Finanzdashboards](https://github.com/renfie/financisto-dashboard). Beide Datenquellen bleiben vollständig getrennt; es gibt keine automatische Synchronisierung oder Zusammenführung.
 
 ## Neuerungen im aktuellen Release
 
-- **Bankbenachrichtigungen:** Aus Meldungen ausdrücklich freigegebener Bank-Apps entstehen Buchungsvorschläge. Weitere kompatible Banken können direkt in der App eingerichtet werden, ohne APK-Update.
-- Konto, Empfänger und Kategorien werden anhand gespeicherter Zuordnungen vorbelegt. Eine Buchung entsteht erst nach bewusster Bestätigung; mögliche Duplikate und ungeklärte Schreibvorgänge werden abgesichert.
-- Fiktive Testmeldungen und Testzuordnungen werden beim Update entfernt. Echte Profile, Zuordnungen und Finanzdaten bleiben erhalten.
-- Prägnantere Anzeige der Kontostände in der Übersicht.
+- **Bankbenachrichtigungen:** „Geldausgang“ sowie ausgeschriebenes „Euro“, EUR und € werden erkannt, auch vor Satzzeichen.
+- Unveränderte ältere Standard-Erkennungsbegriffe erhalten die Korrektur beim Laden; eigene Profileinstellungen und Zuordnungen bleiben erhalten.
+- Buchungsvorschläge erklären fehlende oder mehrdeutige Angaben deutlicher. Keine automatische Ableitung von Empfänger oder Kategorie aus reinen Umsatzmeldungen.
+- Die Benachrichtigungserkennung bleibt auf EUR-Konten beschränkt; andere Währungen werden nicht als EUR vorausgefüllt.
 
-[Ausführliche Release Notes](docs/releases/v0.2.14.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
+[Ausführliche Release Notes](docs/releases/v0.2.15.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
 
 ## Funktionen
 

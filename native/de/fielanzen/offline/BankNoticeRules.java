@@ -20,11 +20,15 @@ final class BankNoticeRules {
     private static final Pattern SECURITY = regex(
         "(?:\\b(?:tan|pin|otp|login|passwort|password|anmeldung|freigabe|authentifizierung|sicherheitscode|bestätigungscode|verification code)\\b|photo\\s*tan|mobile\\s*tan|freigeben|bestätigen|legitimier|sicherheitswarn|einmalcode|zugangsdaten|passcode|anmeldeversuch|verify|autorisier|one[- ]time|two[- ]factor|2fa|confirm|approve|authenticate|security alert|verification|authorization request|activation code)");
     private static final Pattern INCOME = regex("\\b(?:geldeingang|gutschrift|zahlungseingang|eingang|gutgeschrieben)\\b");
-    private static final Pattern EXPENSE = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt)\\b");
-    private static final Pattern TRANSACTION = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt|geldeingang|gutschrift|zahlungseingang|gutgeschrieben|buchung|gebucht|zahlung|umsatz|kontoumsatz|überweisung)\\b");
+    private static final Pattern EXPENSE = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt|geldausgang)\\b");
+    private static final Pattern TRANSACTION = regex("\\b(?:kartenzahlung|kartenumsatz|lastschrift|belastung|abbuchung|abgebucht|kartenbelastung|ausgabe|bezahlt|geldausgang|geldeingang|gutschrift|zahlungseingang|gutgeschrieben|buchung|gebucht|zahlung|umsatz|kontoumsatz|überweisung)\\b");
     private static final Pattern NON_TRANSACTION = regex("\\b(?:kontostand|saldo|depotwert|kursalarm|kursziel|limit|verfügungsrahmen|verfügbarer betrag)\\b");
     private static final String NUMBER = "[+\\-−]?(?:\\d{1,3}(?:[. ]\\d{3})+|\\d{1,9}),\\d{2}";
-    private static final Pattern AMOUNT = regex("(?<![\\p{L}\\d.,])(?:("+NUMBER+")\\s*(?:EUR\\b|€)|(?:EUR\\b|€)\\s*("+NUMBER+"))(?![\\d.,])");
+    private static final String CURRENCY = "(?:(?:EUR|Euros?)\\b|€)";
+    private static Pattern amountPattern(String number){
+        return regex("(?<![\\p{L}\\d.,])(?:("+number+")\\s*"+CURRENCY+"(?![\\p{L}\\d])|"+CURRENCY+"\\s*("+number+")(?![\\p{L}\\d]|[.,]\\d))");
+    }
+    private static final Pattern AMOUNT = amountPattern(NUMBER);
     private static final Pattern MERCHANT = regex("\\b(?:bei|von|an)\\s+([^\\n;]+)$");
     private static final Pattern IBAN = regex("\\b[A-Z]{2}\\s*\\d{2}(?:\\s*[A-Z0-9]){11,30}\\b");
     private static final Pattern LONG_DIGITS = Pattern.compile("(?<!\\d)\\d(?:[ -]?\\d){4,}(?!\\d)");
@@ -112,7 +116,7 @@ final class BankNoticeRules {
         return false;
     }
     private static final String NUMBER_EN="[+\\-−]?(?:\\d{1,3}(?:[, ]\\d{3})+|\\d{1,9})\\.\\d{2}";
-    private static final Pattern AMOUNT_EN=regex("(?<![\\p{L}\\d.,])(?:("+NUMBER_EN+")\\s*(?:EUR\\b|€)|(?:EUR\\b|€)\\s*("+NUMBER_EN+"))(?![\\d.,])");
+    private static final Pattern AMOUNT_EN=amountPattern(NUMBER_EN);
     static Result inspectConfigured(String title,String text,String transaction,String incomeWords,String expenseWords,String markers,String format){
         title=normalize(title);text=normalize(text);
         if(title.length()>1000||text.length()>2000)return null;

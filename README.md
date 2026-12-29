@@ -8,20 +8,20 @@
 
 <p align="center"><strong>A standalone Android personal-finance app — local or connected to the finance dashboard.</strong></p>
 
-**Current version:** [0.2.14](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.14) · **Android package ID:** `de.fielanzen.offline`
+**Current version:** [0.2.15](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.15) · **Android package ID:** `de.fielanzen.offline`
 
-**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.14.md)
+**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.15.md)
 
 FieLanzen Offline is a standalone Android application built with **TypeScript, Capacitor and SQLite**. Manage personal finances without a server or optionally connect to the Mobile API of the separately developed [finance dashboard](https://github.com/renfie/financisto-dashboard). Both data sources remain strictly separate; there is no automatic synchronization or merging.
 
 ## What's new in the current release
 
-- **Bank notifications:** Notifications from explicitly enabled banking apps become booking proposals. Additional compatible banks can be configured directly in the app, without an APK update.
-- Account, payee and category mappings prefill proposals. Bookings are created only after explicit confirmation; possible duplicates and unresolved writes are protected.
-- Fictitious test notifications and mappings are removed during the upgrade. Real profiles, mappings and financial records are preserved.
-- More prominent account balances on the overview.
+- **Bank notifications:** Recognize “Geldausgang” (outgoing payment) and amounts denoted by “Euro”, EUR or €, including before sentence punctuation.
+- Unchanged legacy default recognition phrases receive the fix on loading; custom profile settings and mappings are preserved.
+- Booking proposals explain missing or ambiguous information more clearly. Generic transaction alerts do not establish a payee or category.
+- Notification recognition remains limited to EUR accounts; other currencies are not prefilled as EUR.
 
-[Full release notes](docs/releases/v0.2.14.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
+[Full release notes](docs/releases/v0.2.15.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
 
 ## Features
 

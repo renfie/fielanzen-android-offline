@@ -33,7 +33,7 @@ const plugin=bankNoticePlugin;
 const t=(de:string,en:string)=>uiEnglish()?en:de;
 const esc=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const defaultIncome='Geldeingang,Gutschrift,Zahlungseingang,gutgeschrieben';
-const defaultExpense='Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt';
+const defaultExpense='Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt,Geldausgang';
 export const defaultProfile=():ProfileConfig=>({name:'',packageName:'',transaction:[defaultIncome,defaultExpense,'Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung'].join(','),income:defaultIncome,expense:defaultExpense,markers:'bei,von,an',format:'de'});
 let expanded=false;
 const amount=(n:number|null)=>typeof n==='number'&&Number.isSafeInteger(n)?new Intl.NumberFormat(uiEnglish()?'en-GB':'de-DE',{style:'currency',currency:'EUR'}).format(n/100):t('Nicht eindeutig','Not unambiguous');

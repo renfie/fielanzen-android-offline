@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.15 (29 December 2026) – Bank notification fix
+- Recognize amounts with “Euro”, EUR or € even before sentence punctuation; recognize “Geldausgang” as an expense.
+- Update unchanged legacy default phrases when loaded; preserve custom phrases, stored mappings and notification opt-in.
+- Explain missing amounts, direction and mappings more clearly. No guessing payee/category; bookings still require confirmation.
+- EUR accounts only; other currencies are not prefilled as EUR. No finance data, dashboard or API changes. VersionCode 21500; [release notes](docs/releases/v0.2.15.md).
+
 ## 0.2.14 (24 December 2026) – Bank notifications
 - Configurable bank profiles by Android package, transaction/direction phrases, payee markers and EUR amount format; local dry-run format check. No APK update required for additional compatible banks.
 - Prefill and explicitly confirm proposals into the active source; duplicate warnings, unresolved-write lock and existing server idempotency.

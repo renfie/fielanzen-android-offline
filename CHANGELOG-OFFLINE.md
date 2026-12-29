@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.15 (29.12.2026) – Korrektur Bankbenachrichtigungen
+- Beträge mit ausgeschriebenem „Euro“, EUR oder € auch vor Satzzeichen erkennen; „Geldausgang“ als Ausgabe.
+- Unveränderte ältere Standardbegriffe beim Laden aktualisieren; eigene Erkennungsbegriffe, gespeicherte Zuordnungen und Aktivierung bleiben erhalten.
+- Fehlende Beträge, Richtung und Zuordnungen verständlicher anzeigen. Kein Raten von Empfänger/Kategorie; die Buchung bleibt bestätigungspflichtig.
+- Nur EUR-Konten; andere Währungen werden nicht als EUR vorausgefüllt. Keine Änderung an Finanzdaten, Dashboard oder API. VersionCode 21500; [Release Notes](docs/releases/v0.2.15.md).
+
 ## 0.2.14 (24.12.2026) – Bankbenachrichtigungen
 - Frei konfigurierbare Bankprofile per Android-Paketname, Transaktions-/Richtungsbegriffen, Empfänger-Markern und EUR-Betragsformat; lokale Formatprüfung ohne Buchung. Kein APK-Update für weitere kompatible Banken nötig.
 - Buchungsvorschläge mit Konto, Kategorie und Empfänger vorbelegen und bewusst in der aktiven Datenquelle speichern. Duplikatwarnungen, Sperre für ungeklärte Schreibvorgänge und vorhandene Server-Idempotenz.

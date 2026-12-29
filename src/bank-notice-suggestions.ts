@@ -29,12 +29,14 @@ export function bankNoticeSuggestionsHtml():string{
 }
 function rowHtml(row:BankNoticeResult,provider:string,assignment:ReturnType<typeof resolveMapping>):string{
   return `<article class="bank-suggestion-row">
-    <div class="bank-suggestion-line"><div><strong>${esc(row.payee||t('Empfänger nicht erkannt','Payee not recognized'))}</strong><small>${esc(provider)} · ${esc(kindLabel(row))}</small><small>${esc(localDate(row.postedAt))}</small></div>
+    <div class="bank-suggestion-line"><div><strong>${esc(row.payee||t('Empfänger nicht aus Meldung ermittelt','Payee not determined from notification'))}</strong><small>${esc(provider)} · ${esc(kindLabel(row))}</small><small>${esc(localDate(row.postedAt))}</small></div>
     <strong class="bank-suggestion-amount ${row.kind==='income'?'income':row.kind==='expense'?'expense':''}">${esc(amountLabel(row))}</strong></div>
     ${row.possibleDuplicate?`<p class="warning small">${t('Mögliches Duplikat – vor Übernahme prüfen.','Possible duplicate – review before accepting.')}</p>`:''}
     ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
     ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständig zugeordnet – prüfen','Fully mapped – review')}</p>`:assignment.stale?`<p class="warning small">${t('Zuordnung veraltet – bitte prüfen','Mapping outdated – review required')}</p>`:''}
-    ${row.reason!=='provisional'?`<p class="warning small">${t('Erkennung nicht eindeutig – fehlende Angaben ergänzen.','Recognition ambiguous – complete missing details.')}</p>`:''}
+    ${row.kind==='unknown'?`<p class="warning small">${t('Buchungsart nicht eindeutig erkannt – bitte auswählen.','Booking direction unclear – please select.')}</p>`:''}
+    ${row.amountMinor==null?`<p class="warning small">${row.reason==='multiple_amounts'?t('Mehrere Beträge erkannt – bitte prüfen.','Multiple amounts detected – please review.'):t('Kein eindeutiger EUR-Betrag erkannt – Originalmeldung prüfen.','No unambiguous EUR amount detected – check the original notification.')}</p>`:''}
+    ${!assignment.account||!assignment.category?`<p class="muted small">${t('Konto und Kategorie ohne passende Zuordnung bitte auswählen.','Select the account and category if not already mapped.')}</p>`:''}
     <div class="btn-row"><button type="button" class="btn primary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="review">${t('Prüfen','Review')}</button>
     <button type="button" class="btn secondary" data-suggestion-id="${esc(row.id)}" data-suggestion-decision="dismissed">${t('Verwerfen','Dismiss')}</button></div></article>`;
 }
@@ -87,6 +89,7 @@ function previewDialog(row:BankNoticeResult,provider:string,getChoices:()=>Previ
   dlg.innerHTML=`<div class="modal-head"><h2>${t('Buchungsvorschlag prüfen','Review booking suggestion')}</h2><button type="button" class="btn text close-modal" aria-label="${t('Schließen','Close')}">✕</button></div>
     <form class="modal-body" novalidate>
     <p class="notice"><strong>${t('Buchung vor dem Speichern prüfen','Review before saving')}</strong><br>${esc(provider)} · ${esc(choices.mode==='server'?t('Buchung auf Dashboard-Server','Booking on dashboard server'):t('Buchung auf diesem Gerät','Booking on this device'))}</p>
+    ${!row.payee?`<p class="muted small">${t('Die Bankmeldung enthält keinen erkannten Empfänger. Empfänger und Kategorie bei Bedarf selbst ergänzen.','No payee was identified in the bank notification. Enter the payee and category as needed.')}</p>`:''}
     ${assignment.account||assignment.category?`<p class="bank-mapping-hint small">${t('Aus gespeicherten Zuordnungen vorausgefüllt','Prefilled from saved mappings')}: ${esc([assignment.account,assignment.category,assignment.payee].filter(Boolean).join(' · '))}</p>`:''}
     ${assignment.stale?`<p class="warning small">${t('Stammdaten einer Zuordnung haben sich geändert. Bitte neu auswählen.','Mapping master data changed. Choose again.')}</p>`:''}
     ${assignment.ready?`<p class="bank-mapping-ready small">${t('Vollständig vorausgefüllt. Bitte prüfen und bestätigen.','Fully prefilled. Review and confirm.')}</p>`:''}

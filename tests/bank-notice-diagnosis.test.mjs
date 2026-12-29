@@ -263,3 +263,11 @@ test('native merchant normalization uses no Android-incompatible Java regex flag
  for(const [input,want] of [['Testanbieter','testanbieter'],['\ufeffREWE\u202f\u2007Markt\u3000','rewe markt'],['  CAFE\u0301  ','café']])assert.equal(merchantKey(input),want);
  assert.match(native('FieLanzenBankNoticePlugin'),/fail\(call,"MAP_SAVE"\)/);
 });
+
+test('stored default bank profiles receive the format fix without changing permissions',()=>{
+ const store=native('BankNoticeStore');
+ assert.match(store,/BankNoticeProfiles.withCurrentDefaults\(parseProfile\(array.getJSONObject\(i\)\)\)/);
+ assert.match(native('BankNoticeProfiles'),/LEGACY_EXPENSE.equals\(p.expense\)/);
+ assert.match(read('src/bank-notice-ui.ts'),/defaultExpense=.*Geldausgang/);
+ assert.match(read('src/bank-notice-suggestions.ts'),/Kein eindeutiger EUR-Betrag erkannt/);
+});

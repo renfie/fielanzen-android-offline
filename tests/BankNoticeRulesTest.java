@@ -61,6 +61,33 @@ public final class BankNoticeRulesTest {
         check(!BankNoticeProfiles.idFor("com.example.bank").equals(BankNoticeProfiles.idFor("com.example.other")),"Distinct package ID");
         BankNoticeRules.Result standard=BankNoticeProfiles.ALL.get(0).inspect("Kartenzahlung","Kartenzahlung über 42,85 € bei REWE");
         check(standard!=null&&standard.amountMinor==4285&&"REWE".equals(standard.payee),"Default profile");
+        // Anonymized comdirect format: the title carries direction, body has a spelled-out currency and a full stop.
+        BankNoticeProfiles.Profile comdirect=BankNoticeProfiles.byId("comdirect");
+        String euroBody="Sie haben einen neuen Umsatz über 1.234,56 Euro.";
+        BankNoticeRules.Result outgoing=comdirect.inspect("Geldausgang",euroBody);
+        check(outgoing!=null&&outgoing.amountMinor!=null&&outgoing.amountMinor==123456&&"expense".equals(outgoing.kind)&&"provisional".equals(outgoing.reason)&&outgoing.payee.isEmpty(),"comdirect outgoing: amount/direction, no invented payee");
+        BankNoticeRules.Result incoming=comdirect.inspect("Geldeingang",euroBody);
+        check(incoming!=null&&incoming.amountMinor!=null&&incoming.amountMinor==123456&&"income".equals(incoming.kind),"comdirect incoming");
+        expect("Geldausgang",euroBody,123456,"expense");
+        for(String body:new String[]{"Umsatz über 1.234,56 EUR.","Umsatz über 1.234,56 €.","Euro 1.234,56.","Umsatz über 1.234,56 Euro!"}){
+            BankNoticeRules.Result r=comdirect.inspect("Geldausgang",body);
+            check(r!=null&&r.amountMinor!=null&&r.amountMinor==123456&&"expense".equals(r.kind),"Recognize explicit EUR: "+body);
+        }
+        check(custom.inspect("Debit alert","1,234.56 Euro.").amountMinor==123456,"English format spelled currency");
+        for(String body:new String[]{"Umsatz 1.234,56 USD.","Umsatz 1.234,56 CHF.","Umsatz 1.234,56 Europunkte.","Umsatz EUR 12,345","Umsatz 12,345 Euro"}){
+            BankNoticeRules.Result r=comdirect.inspect("Geldausgang",body);
+            check(r!=null&&r.amountMinor==null,"Foreign/invalid amounts never EUR: "+body);
+        }
+        check(comdirect.inspect("Geldausgang","12,34 Euro und 23,45 EUR.").amountMinor==null,"Ambiguous amounts");
+        check(comdirect.inspect("TAN",euroBody)==null,"Security messages still ignored");
+        String oldExpense="Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt";
+        String oldTransaction=comdirect.income+","+oldExpense+",Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung";
+        BankNoticeProfiles.Profile saved=new BankNoticeProfiles.Profile(comdirect.id,"Mein Konto",comdirect.packageName,oldTransaction,comdirect.income,oldExpense,"bei,von","de");
+        BankNoticeProfiles.Profile upgraded=BankNoticeProfiles.withCurrentDefaults(saved);
+        check(upgraded.expense.contains("Geldausgang")&&upgraded.transaction.contains("Geldausgang")&&upgraded.name.equals(saved.name)&&upgraded.id.equals(saved.id)&&upgraded.markers.equals(saved.markers),"Legacy defaults upgraded without replacing other fields");
+        check(upgraded.inspect("Geldausgang",euroBody).amountMinor==123456,"Saved defaults recognize format");
+        check(BankNoticeProfiles.withCurrentDefaults(custom)==custom,"Custom profile unchanged");
+        check(BankNoticeProfiles.withCurrentDefaults(upgraded)==upgraded,"Upgrade is idempotent");
         System.out.println("Bank notification parser/profile tests passed.");
     }
 }

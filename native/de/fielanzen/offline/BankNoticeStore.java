@@ -102,7 +102,7 @@ final class BankNoticeStore {
         if(raw==null)return new java.util.ArrayList<>(BankNoticeProfiles.ALL);
         JSONArray array=new JSONArray(decrypt(raw));if(array.length()>32)throw new IllegalArgumentException();
         java.util.List<BankNoticeProfiles.Profile> result=new java.util.ArrayList<>();java.util.HashSet<String> seen=new java.util.HashSet<>();
-        for(int i=0;i<array.length();i++){BankNoticeProfiles.Profile p=parseProfile(array.getJSONObject(i));if(!seen.add(p.id))throw new IllegalArgumentException();result.add(p);}
+        for(int i=0;i<array.length();i++){BankNoticeProfiles.Profile p=BankNoticeProfiles.withCurrentDefaults(parseProfile(array.getJSONObject(i)));if(!seen.add(p.id))throw new IllegalArgumentException();result.add(p);}
         return result;
     }
     static synchronized BankNoticeProfiles.Profile profileById(Context c,String id)throws Exception{

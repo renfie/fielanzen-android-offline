@@ -8,7 +8,9 @@ import java.util.List;
 /** Exact Android package identity; all custom format fields are literal text. */
 final class BankNoticeProfiles {
     static final String DEFAULT_INCOME="Geldeingang,Gutschrift,Zahlungseingang,gutgeschrieben";
-    static final String DEFAULT_EXPENSE="Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt";
+    private static final String LEGACY_EXPENSE="Kartenzahlung,Kartenumsatz,Lastschrift,Belastung,Abbuchung,abgebucht,Kartenbelastung,Ausgabe,bezahlt";
+    static final String DEFAULT_EXPENSE=LEGACY_EXPENSE+",Geldausgang";
+    private static final String LEGACY_TRANSACTION=DEFAULT_INCOME+","+LEGACY_EXPENSE+",Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung";
     static final String DEFAULT_TRANSACTION=DEFAULT_INCOME+","+DEFAULT_EXPENSE+",Buchung,gebucht,Zahlung,Umsatz,Kontoumsatz,Überweisung";
     static final String DEFAULT_MARKERS="bei,von,an";
     static final class Profile {
@@ -25,6 +27,13 @@ final class BankNoticeProfiles {
     static final List<Profile> ALL=java.util.Collections.singletonList(
         new Profile("comdirect","comdirect","de.comdirect.app",DEFAULT_TRANSACTION,DEFAULT_INCOME,DEFAULT_EXPENSE,DEFAULT_MARKERS,"de")
     );
+    /** Upgrade only unchanged legacy defaults. Never overwrite user-defined phrases. */
+    static Profile withCurrentDefaults(Profile p){
+        String transaction=LEGACY_TRANSACTION.equals(p.transaction)?DEFAULT_TRANSACTION:p.transaction;
+        String expense=LEGACY_EXPENSE.equals(p.expense)?DEFAULT_EXPENSE:p.expense;
+        if(transaction.equals(p.transaction)&&expense.equals(p.expense))return p;
+        return new Profile(p.id,p.name,p.packageName,transaction,p.income,expense,p.markers,p.format);
+    }
     static Profile byPackage(String value){for(Profile p:ALL)if(p.packageName.equals(value))return p;return null;}
     static Profile byId(String value){for(Profile p:ALL)if(p.id.equals(value))return p;return null;}
     static boolean validPackage(String value){return value!=null&&value.length()<=200&&value.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+");}
