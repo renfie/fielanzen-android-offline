@@ -118,13 +118,16 @@ for source_file in source_native.glob('*.java'):
 package de.fielanzen.offline;
 
 import android.os.Bundle;
-import android.content.Context;
+import android.graphics.Color;
+import android.os.Build;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.View;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -163,10 +166,43 @@ public class MainActivity extends BridgeActivity {
             }
             return windowInsets;
         });
-        // White app chrome: use dark Android status/navigation icons.
-        WindowCompat.getInsetsController(getWindow(), contentRoot).setAppearanceLightStatusBars(true);
-        WindowCompat.getInsetsController(getWindow(), contentRoot).setAppearanceLightNavigationBars(true);
+        // Android 15+ draws its transparent status bar over the native root.
+        // An opaque light backing surface keeps dark system icons legible in
+        // both web themes, even if Capacitor changes the decor background.
+        contentRoot.setBackgroundColor(Color.WHITE);
+        restoreSystemBars();
         contentRoot.post(() -> ViewCompat.requestApplyInsets(contentRoot));
+    }
+
+    private void restoreSystemBars() {
+        Window window = getWindow();
+        window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Build.VERSION.SDK_INT < 35) {
+            // Before enforced edge-to-edge, system bars can own their colors.
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
+                    | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.setStatusBarColor(Color.WHITE);
+            // Android 7 cannot display dark navigation icons.
+            window.setNavigationBarColor(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? Color.WHITE : Color.BLACK);
+        }
+        WindowInsetsControllerCompat bars =
+            WindowCompat.getInsetsController(window, window.getDecorView());
+        // Match Capacitor's LIGHT style (light background, dark icons).
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O);
+        bars.show(WindowInsetsCompat.Type.statusBars());
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        restoreSystemBars();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) restoreSystemBars();
     }
 }
 ''')

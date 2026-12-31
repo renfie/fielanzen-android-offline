@@ -8,20 +8,19 @@
 
 <p align="center"><strong>Eigenständige Android-Finanzverwaltung – lokal oder mit dem Finanzdashboard verbunden.</strong></p>
 
-**Aktuelle Version:** [0.2.16](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.16) · **Android-Paketkennung:** `de.fielanzen.offline`
+**Aktuelle Version:** [0.2.17](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.17) · **Android-Paketkennung:** `de.fielanzen.offline`
 
-**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.16.md)
+**[Signierte APK herunterladen](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Änderungsverlauf](CHANGELOG-OFFLINE.md) · [Release Notes](docs/releases/v0.2.17.md)
 
 FieLanzen Offline ist eine eigenständige Android-App auf Basis von **TypeScript, Capacitor und SQLite**. Sie verwaltet private Finanzen ohne Server oder nutzt bei Bedarf die Mobile-API des separat entwickelten [Finanzdashboards](https://github.com/renfie/financisto-dashboard). Beide Datenquellen bleiben vollständig getrennt; es gibt keine automatische Synchronisierung oder Zusammenführung.
 
 ## Neuerungen im aktuellen Release
 
-- **Internationale Währungen:** Lokale Konten mit eigener Währung, passenden Nachkommastellen und getrennten Summen. Bestehende EUR-Daten bleiben unverändert.
-- Bankprofile können Währung, zusätzliche Währungsbegriffe und Zahlenformat frei konfigurieren; neue Banken benötigen dafür kein Update.
-- Buchungsvorschläge sind mit passenden Konten im lokalen und im Dashboard-Modus nutzbar. Es gibt keine automatische Umrechnung oder Buchung.
-- Fremdwährungs-Backups nutzen JSON-Schema 5. EUR-Sicherungen bleiben kompatibel.
+- **Android-Statusleiste:** Uhrzeit, Netz- und Akkusymbole bleiben beim Start und bei Rückkehr zur App sichtbar.
+- Einheitliche helle native Systemleisten mit dunklen Symbolen; das gewählte Farbschema der App bleibt unverändert.
+- Vorhandene Finanzdaten, Bankprofile und Dashboard-Anbindung bleiben unverändert.
 
-[Ausführliche Release Notes](docs/releases/v0.2.16.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
+[Ausführliche Release Notes](docs/releases/v0.2.17.md) · [Vollständiger Änderungsverlauf](CHANGELOG-OFFLINE.md)
 
 ## Funktionen
 

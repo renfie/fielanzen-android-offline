@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.17 (31.12.2026) – Android-Statusleiste
+
+- Android-Statusleiste beim Start und nach Rückkehr zur App explizit einblenden; widersprüchliche Symbolfarben zwischen Capacitor und Android beseitigt.
+- Durchgängig heller nativer Hintergrund mit dunklen Statussymbolen, auch bei Edge-to-edge auf Android 15/16; Abstände für Displayausschnitt, Tastatur und Navigation bleiben erhalten.
+- Keine Änderungen an Finanzdaten, Bankprofilen oder Finanzdashboard. VersionCode 21700; [Release Notes](docs/releases/v0.2.17.md).
+
 ## 0.2.16 (29.12.2026) – Internationale Währungen
 
 - Lokale Konten mit fester Währung und passenden Nachkommastellen; getrennte Summen, Berichte, Buchungen und CSV-Exporte. Keine Wechselkursumrechnung.

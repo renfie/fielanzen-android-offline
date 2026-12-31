@@ -40,3 +40,23 @@ test('Android alpha 30 keeps the package identity and finance export calls',()=>
  assert.ok(read('src/main.ts').includes("export const APP_VERSION='"+currentVersion+"'"));
  assert.equal((read('src/main.ts').match(/exportFinancistoCompatible\(state\)/g)||[]).length,4);
 });
+
+test('native status bar remains visible with matching icon contrast on old and edge-to-edge Android',()=>{
+ const cfg=read('scripts/configure-android.py');
+ const cap=read('capacitor.config.ts');
+ // Capacitor initializes and restores its own style, so it must agree
+ // with the native activity and must not hide the status bar.
+ assert.match(cap,/SystemBars: \{ insetsHandling: 'disable', style: 'LIGHT', hidden: false \}/);
+ assert.match(cfg,/contentRoot\.setBackgroundColor\(Color\.WHITE\)/);
+ assert.match(cfg,/contentRoot\.setBackgroundColor\(Color\.WHITE\);\s*restoreSystemBars\(\);/);
+ assert.match(cfg,/window\.clearFlags\(WindowManager\.LayoutParams\.FLAG_FULLSCREEN\)/);
+ assert.match(cfg,/Build\.VERSION\.SDK_INT < 35[\s\S]*?window\.setStatusBarColor\(Color\.WHITE\)/);
+ assert.match(cfg,/bars\.setAppearanceLightStatusBars\(true\)/);
+ assert.match(cfg,/bars\.show\(WindowInsetsCompat\.Type\.statusBars\(\)\)/);
+ assert.match(cfg,/onResume\(\) \{\s*super\.onResume\(\);\s*restoreSystemBars\(\);/);
+ assert.match(cfg,/onWindowFocusChanged\(boolean hasFocus\) \{\s*super\.onWindowFocusChanged\(hasFocus\);\s*if \(hasFocus\) restoreSystemBars\(\);/);
+ assert.match(cfg,/window\.setNavigationBarColor\(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.O\s*\? Color\.WHITE : Color\.BLACK\)/);
+ // Keep screen-capture protection as well as native inset/keyboard handling.
+ assert.match(cfg,/FLAG_SECURE/);
+ assert.match(cfg,/Math\.max\(system\.bottom, keyboard\.bottom\)/);
+});

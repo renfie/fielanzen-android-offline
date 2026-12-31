@@ -8,20 +8,19 @@
 
 <p align="center"><strong>A standalone Android personal-finance app — local or connected to the finance dashboard.</strong></p>
 
-**Current version:** [0.2.16](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.16) · **Android package ID:** `de.fielanzen.offline`
+**Current version:** [0.2.17](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.17) · **Android package ID:** `de.fielanzen.offline`
 
-**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.16.md)
+**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.17.md)
 
 FieLanzen Offline is a standalone Android application built with **TypeScript, Capacitor and SQLite**. Manage personal finances without a server or optionally connect to the Mobile API of the separately developed [finance dashboard](https://github.com/renfie/financisto-dashboard). Both data sources remain strictly separate; there is no automatic synchronization or merging.
 
 ## What's new in the current release
 
-- **International currencies:** Local accounts with their own currency and decimal precision; totals are separated by currency. Existing EUR data is unchanged.
-- Configure currency, additional currency aliases and number format per bank profile; supported new banks do not need an app update.
-- Booking proposals work with matching accounts in local and dashboard modes. No automatic conversion or booking.
-- Foreign-currency backups use JSON schema 5. EUR backups remain compatible.
+- **Android status bar:** Time, network and battery icons remain visible at startup and when returning to the app.
+- Consistent light native system bars with dark icons; the selected app theme is unchanged.
+- Existing financial data, bank profiles and dashboard connectivity are unchanged.
 
-[Full release notes](docs/releases/v0.2.16.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
+[Full release notes](docs/releases/v0.2.17.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
 
 ## Features
 

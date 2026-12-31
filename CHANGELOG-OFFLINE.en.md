@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.17 (31 December 2026) – Android status bar
+
+- Explicitly show the Android status bar at startup and when returning to the app; resolve conflicting icon styles between Capacitor and Android.
+- Consistent light native background with dark status icons, including Android 15/16 edge-to-edge; display cutout, keyboard and navigation insets remain intact.
+- No changes to financial data, bank profiles or the finance dashboard. VersionCode 21700; [release notes](docs/releases/v0.2.17.md).
+
 ## 0.2.16 (29 December 2026) – International currencies
 
 - Local accounts with fixed currency and decimal precision; separate totals, reports, bookings and CSV exports. No exchange-rate conversion.
