@@ -22,7 +22,7 @@ test('all authored source files have SPDX GPL2 and full copyright holder headers
   for(const path of ownPaths){
     const head=read(path).slice(0,750);
     assert.match(head,/SPDX-License-Identifier:\s*GPL-2\.0-only/,path);
-    assert.match(head,/Copyright \(C\) 2026 René Fieler \(RenFie\)/,path);
+    assert.match(head,/Copyright \(C\) (?:2026|2027) René Fieler \(RenFie\)/,path);
   }
   assert.ok(ownPaths.length>=85,'unexpectedly few checked source files');
 });

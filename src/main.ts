@@ -7,6 +7,7 @@ import {masterActionIcons,masterSearchHtml,masterSearchRowAttrs,applyMasterSearc
 
 import {openStorage} from './database.js';
 import {themeSettingsHtml} from './theme-settings.js';
+import {syncNativeSystemBars} from './system-bars.js';
 import {exportUserText,exportUserBytes,runningNatively} from './file-export.js';
 import {exportBackup} from './backup.js';
 import {encodeBase64,parseAutomaticBackup} from './automatic-backup.js';
@@ -57,7 +58,7 @@ import gplText from '../LICENSE?raw';
 import noticeDe from '../NOTICE.md?raw';
 import noticeEn from '../NOTICE.en.md?raw';
 
-export const APP_VERSION='0.2.17';
+export const APP_VERSION='0.2.18';
 applyLanguage();
 const loadingText=document.querySelector<HTMLElement>('#app .loading');
 if(loadingText&&uiEnglish())loadingText.textContent='Starting FieLanzen …';
@@ -885,6 +886,7 @@ function updateCategoryResults():void {
 function applyTheme():void {
   const dark=state.settings.theme==='dark'||(state.settings.theme==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
+  syncNativeSystemBars(state.settings.theme,dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#192129':'#ffffff');
 }
 function dataCheckHtml():string {
@@ -1824,6 +1826,7 @@ function foregroundApp():void{
     if(!appUnlocked){void unlockApp();return;}
     dismissPrivacyCover();
   }
+  if(storage&&appUnlocked)applyTheme();
   refreshAfterResume();
 }
 async function unlockApp():Promise<void>{
@@ -2939,4 +2942,4 @@ if (runningNatively()) {
   });}).catch(error=>console.warn('Android lifecycle/button',error));
 }
 
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(appUnlocked&&state.settings.theme==='system')applyTheme();});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(appUnlocked&&storage&&state.settings.theme==='system')applyTheme();});

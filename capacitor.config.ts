@@ -15,8 +15,8 @@ const config: CapacitorConfig = {
     CapacitorSQLite: { androidIsEncryption: false },
     // Native MainActivity owns status bar/cutout/navigation/IME insets.
     // Capacitor must not set a second inset listener/padding.
-    // LIGHT means dark system icons on the native white backing surface.
-    SystemBars: { insetsHandling: 'disable', style: 'LIGHT', hidden: false }
+    // DEFAULT is only an initial fallback; MainActivity applies the app theme.
+    SystemBars: { insetsHandling: 'disable', style: 'DEFAULT', hidden: false }
   }
 };
 export default config;

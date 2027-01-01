@@ -2,6 +2,12 @@
 
 [English](CHANGELOG-OFFLINE.en.md) | **Deutsch**
 
+## 0.2.18 (01.01.2027) – Systemleisten passend zum App-Design
+
+- Native Status- und Navigationsleiste folgen dem gewählten Farbschema Hell, Dunkel oder System; Hintergrund und Symbolkontrast ändern sich gemeinsam.
+- Einstellung gilt bei Designwechsel, App-Start und Rückkehr zur App; automatischer Modus reagiert auf Androids Systemfarbschema.
+- Bestehende Safe-Area-, Tastatur- und Schutzfunktionen bleiben unverändert. Keine Änderung an Finanzdaten oder Finanzdashboard. VersionCode 21800; [Release Notes](docs/releases/v0.2.18.md).
+
 ## 0.2.17 (31.12.2026) – Android-Statusleiste
 
 - Android-Statusleiste beim Start und nach Rückkehr zur App explizit einblenden; widersprüchliche Symbolfarben zwischen Capacitor und Android beseitigt.

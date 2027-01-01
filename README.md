@@ -8,19 +8,19 @@
 
 <p align="center"><strong>A standalone Android personal-finance app — local or connected to the finance dashboard.</strong></p>
 
-**Current version:** [0.2.17](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.17) · **Android package ID:** `de.fielanzen.offline`
+**Current version:** [0.2.18](https://github.com/renfie/fielanzen-android-offline/releases/tag/v0.2.18) · **Android package ID:** `de.fielanzen.offline`
 
-**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.17.md)
+**[Download the signed APK](https://github.com/renfie/fielanzen-android-offline/releases/latest)** · [Change log](CHANGELOG-OFFLINE.en.md) · [Release notes](docs/releases/v0.2.18.md)
 
 FieLanzen Offline is a standalone Android application built with **TypeScript, Capacitor and SQLite**. Manage personal finances without a server or optionally connect to the Mobile API of the separately developed [finance dashboard](https://github.com/renfie/financisto-dashboard). Both data sources remain strictly separate; there is no automatic synchronization or merging.
 
 ## What's new in the current release
 
-- **Android status bar:** Time, network and battery icons remain visible at startup and when returning to the app.
-- Consistent light native system bars with dark icons; the selected app theme is unchanged.
+- **Theme-aware system bars:** Android status and navigation bars now follow the selected light, dark or automatic app theme.
+- Light icons on dark backgrounds and dark icons on light backgrounds; the status bar remains visible.
 - Existing financial data, bank profiles and dashboard connectivity are unchanged.
 
-[Full release notes](docs/releases/v0.2.17.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
+[Full release notes](docs/releases/v0.2.18.md) · [Complete change log](CHANGELOG-OFFLINE.en.md)
 
 ## Features
 

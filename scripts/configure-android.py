@@ -119,6 +119,7 @@ package de.fielanzen.offline;
 
 import android.os.Bundle;
 import android.graphics.Color;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.view.Window;
 import android.view.WindowManager;
@@ -131,7 +132,23 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // Match the web header and bottom navigation in both color schemes.
+    private static final int DARK_CHROME = 0xff242e37;
+    private static final String APPEARANCE_PREFS = "fielanzen_native_appearance";
+    private String systemBarTheme = "system";
+    private boolean systemBarsDark;
+
+    private static boolean systemDark(Configuration config) {
+        return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     @Override public void onCreate(Bundle savedInstanceState) {
+        // Only a cached appearance preference, never finance data. In system mode
+        // use the current OS setting, not a stale dark/light value from yesterday.
+        systemBarTheme = getSharedPreferences(APPEARANCE_PREFS, MODE_PRIVATE).getString("theme", "system");
+        if (!"light".equals(systemBarTheme) && !"dark".equals(systemBarTheme)) systemBarTheme = "system";
+        systemBarsDark = "dark".equals(systemBarTheme)
+                || ("system".equals(systemBarTheme) && systemDark(getResources().getConfiguration()));
         // Apply the persisted screenshot policy BEFORE the WebView can display
         // finance data. Existing app-lock installations retain their old default.
         if (!FieLanzenAppLockPlugin.screenshotsAllowed(this)) {
@@ -146,6 +163,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FieLanzenSecureSessionPlugin.class);
         registerPlugin(FieLanzenAppLockPlugin.class);
         registerPlugin(FieLanzenMtlsHttpPlugin.class);
+        registerPlugin(FieLanzenSystemBarsPlugin.class);
         // Android 15/16 force edge-to-edge. We own all insets in ONE place:
         // the content root, never both the WebView and CSS/Capacitor.
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -166,33 +184,57 @@ public class MainActivity extends BridgeActivity {
             }
             return windowInsets;
         });
-        // Android 15+ draws its transparent status bar over the native root.
-        // An opaque light backing surface keeps dark system icons legible in
-        // both web themes, even if Capacitor changes the decor background.
-        contentRoot.setBackgroundColor(Color.WHITE);
         restoreSystemBars();
-        contentRoot.post(() -> ViewCompat.requestApplyInsets(contentRoot));
+        // Capacitor initializes SystemBars by posting work to the main thread.
+        // Reapply our current theme after that initialization, then request insets.
+        contentRoot.post(() -> {
+            restoreSystemBars();
+            ViewCompat.requestApplyInsets(contentRoot);
+        });
+    }
+
+    // Only the app's appearance setting is accepted through this native bridge.
+    // Called on the UI thread after the same effective theme is applied to HTML.
+    void setSystemBarTheme(String theme, boolean dark) {
+        if (!theme.equals(systemBarTheme)) {
+            getSharedPreferences(APPEARANCE_PREFS, MODE_PRIVATE).edit().putString("theme", theme).apply();
+        }
+        systemBarTheme = theme;
+        systemBarsDark = "dark".equals(theme) || ("system".equals(theme) && dark);
+        restoreSystemBars();
     }
 
     private void restoreSystemBars() {
         Window window = getWindow();
+        int background = systemBarsDark ? DARK_CHROME : Color.WHITE;
+        // Android 15+ draws transparent status bars over the native root.
+        // Keep this opaque backing surface synchronized with the web theme.
+        View root = window.getDecorView().findViewById(android.R.id.content);
+        if (root != null) root.setBackgroundColor(background);
         window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT < 35) {
             // Before enforced edge-to-edge, system bars can own their colors.
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
                     | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-            window.setStatusBarColor(Color.WHITE);
+            window.setStatusBarColor(background);
             // Android 7 cannot display dark navigation icons.
             window.setNavigationBarColor(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                    ? Color.WHITE : Color.BLACK);
+                    ? background : Color.BLACK);
         }
         WindowInsetsControllerCompat bars =
             WindowCompat.getInsetsController(window, window.getDecorView());
-        // Match Capacitor's LIGHT style (light background, dark icons).
-        bars.setAppearanceLightStatusBars(true);
-        bars.setAppearanceLightNavigationBars(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O);
+        // Light background -> dark symbols; dark background -> light symbols.
+        bars.setAppearanceLightStatusBars(!systemBarsDark);
+        bars.setAppearanceLightNavigationBars(!systemBarsDark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O);
         bars.show(WindowInsetsCompat.Type.statusBars());
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        // Capacitor reapplies its own system-bar style in super; restore ours after it.
+        super.onConfigurationChanged(newConfig);
+        if ("system".equals(systemBarTheme)) systemBarsDark = systemDark(newConfig);
+        restoreSystemBars();
     }
 
     @Override public void onResume() {

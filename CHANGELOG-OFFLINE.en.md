@@ -2,6 +2,12 @@
 
 [Deutsch](CHANGELOG-OFFLINE.md) | **English**
 
+## 0.2.18 (1 January 2027) – Theme-aware system bars
+
+- Native status and navigation bars follow the selected light, dark or system theme, updating background and icon contrast together.
+- Apply appearance on theme changes, app startup and resume; automatic mode responds to Android system appearance.
+- Existing safe-area, keyboard and security behavior remains intact. No financial data or dashboard changes. VersionCode 21800; [release notes](docs/releases/v0.2.18.md).
+
 ## 0.2.17 (31 December 2026) – Android status bar
 
 - Explicitly show the Android status bar at startup and when returning to the app; resolve conflicting icon styles between Capacitor and Android.
